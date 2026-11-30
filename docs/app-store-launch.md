@@ -661,12 +661,15 @@ Condensed from the `release-spec` skill, scoped to this project.
 The reusable skills behind this guide. They are installed globally under
 `~/.claude/skills/`, not in this repo, so invoke them by name from any session:
 
+On 2026-11-30 three were removed as overlapping this guide or the global
+`ios-capacitor-build` skill: `app-store-review` (use the reviewer below),
+`release-spec` (this document is its output) and `app-store-deployment` (builds ship
+with `ios-capacitor-build`). They sit in the Trash under `claude-skills-2026-11-29`.
+
+
 | Skill | Use it for |
 |-------|-----------|
 | `christophacham-agent-skills-library-apple-appstore-reviewer` | Reviewer-mindset audit; the risk-register format in §5 |
-| `alejandrolaborda-agent-tools-app-store-review` | Guideline quick-reference; top rejection reasons |
-| `rshankras-release-spec` | The full release-spec template — privacy manifest, build config, submission steps |
 | `ParthJadhav-app-store-screenshots` | Screenshot resolutions, the advertisement-not-documentation principle, the generator |
-| `secondsky-claude-skills-app-store-deployment` | `xcodebuild` archive/export/upload commands; CI/CD |
 | `wsbs20-claude-code-aso-skill-app-store-optimization` | Keyword scoring, metadata optimization, competitor analysis (`*.py` helpers) |
 ```
