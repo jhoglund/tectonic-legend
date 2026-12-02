@@ -69,6 +69,30 @@ missing clause, not a missing rule.
   sentence. Accepted because the player meets one walkthrough at a time, but it is the
   first place to look if the two ever appear together.
 
+## Amended 2026-12-02: the ring is a layer, and it belongs to the set
+
+First play found the decision sound and the drawing wrong (backlog I13, now closed).
+Three defects, one cause: a highlight was a box-shadow on the cell itself, so it knew
+nothing about its neighbours and nothing about the layers above it.
+
+- **The target cell's green ring was buried.** Not by the cage borders, as first
+  reported, but by the ADR-0015 hint ring: that is a positioned child, so it paints above
+  every box-shadow on the parent no matter what order they are listed in. Only the bottom
+  edge showed, where the child's outset segment left the parent's inset visible. The
+  highlight ring is now a raised child layer of its own and **replaces** the hint ring on
+  any cell it owns, rather than stacking under it.
+- **Two touching cells drew two rings.** Each cell ringed itself, so a shared edge got
+  two lines side by side. A highlighted cell now skips any edge it shares with a cell in
+  the *same* highlight (`HighlightSides`, computed in `Board`), so a set of cells reads as
+  one shape. Two different roles meeting still draw two lines, which is right: they are
+  two different claims and two different colours.
+- **Support cells showed no candidates.** A step said "C2, C3 and D3 can only hold 1, 2
+  and 3 between them" and those cells were blank, so the claim could not be checked,
+  which is the very thing this ADR set out to fix. `HintStepCell` now carries
+  `candidates`, taken from the live candidate sets at the moment the strike is made, and
+  any cell a step names can draw a candidate grid. A ghost value wins over the grid, so a
+  cell a trial is standing on shows the assumed value instead.
+
 ## Alternatives considered
 
 - **Reuse `regions` (ADR-0016) for the group.** It already draws a set of cells with a

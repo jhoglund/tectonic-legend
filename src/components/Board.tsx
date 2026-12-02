@@ -81,6 +81,20 @@ function colorGroups(layout: PuzzleLayout): number[] {
 export interface CellOverlay {
   highlight: CellHighlight;
   ghostValue: number;
+  /** Candidates to draw in this cell, so a step that argues about a
+   *  cell's candidates shows them (I13). Null on cells whose value or
+   *  ghost already says everything. */
+  candidates?: number[] | null;
+}
+
+/** Which sides of a highlighted cell draw a ring. An edge shared with
+ *  a cell in the same highlight draws none, so a set of cells reads as
+ *  one shape instead of each cell ringing itself (I13). */
+export interface HighlightSides {
+  top: boolean;
+  right: boolean;
+  bottom: boolean;
+  left: boolean;
 }
 
 interface BoardProps {
@@ -256,6 +270,30 @@ export function Board({
           const key = posKey(r, c);
           const overlay = cellOverlays?.get(key) ?? null;
           const isDimmed = cellOverlays !== null && !cellOverlays.has(key);
+          // One ring around the set: an edge against a cell in the same
+          // highlight draws nothing, so two neighbours never stack two
+          // rings along a shared line (I13).
+          const sameHl = (rr: number, cc: number): boolean =>
+            rr >= 0 &&
+            cc >= 0 &&
+            rr < rows &&
+            cc < cols &&
+            (cellOverlays?.get(posKey(rr, cc))?.highlight ?? null) ===
+              overlay!.highlight;
+          const highlightSides: HighlightSides | null = overlay?.highlight
+            ? {
+                top: !sameHl(r - 1, c),
+                right: !sameHl(r, c + 1),
+                bottom: !sameHl(r + 1, c),
+                left: !sameHl(r, c - 1),
+              }
+            : null;
+          // A step can put candidates in any cell it names, not just
+          // the hint's own target cell (I13).
+          const overlayNotes: HintNotes | null =
+            overlay?.candidates && overlay.candidates.length > 0
+              ? { kind: 'grid', cageSize: groupSize, present: overlay.candidates }
+              : null;
           const isWrongEntry =
             showErrors &&
             !isClue[r][c] &&
@@ -274,7 +312,8 @@ export function Board({
               cellHighlight={overlay?.highlight ?? null}
               ghostValue={overlay?.ghostValue ?? 0}
               notes={notes[r][c]}
-              hintNotes={cellHintNotes}
+              hintNotes={cellHintNotes ?? overlayNotes}
+              highlightSides={highlightSides}
               isRegionCell={regionCells?.ring.has(key) ?? false}
               regionSet={regionCells?.chip.get(key) ?? null}
               groupSize={groupSize}

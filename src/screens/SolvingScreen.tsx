@@ -176,10 +176,11 @@ export function SolvingScreen({
       const step = noteSteps.steps[Math.min(chainStepIndex, noteSteps.steps.length - 1)];
       if (!step || step.cells.length === 0) return null;
       const overlays = new Map<string, CellOverlay>();
-      for (const { row, col, role, ghost } of step.cells) {
+      for (const { row, col, role, ghost, candidates } of step.cells) {
         overlays.set(posKey(row, col), {
           highlight: STEP_HIGHLIGHT[role],
           ghostValue: ghost ?? 0,
+          candidates: candidates ?? null,
         });
       }
       return overlays;

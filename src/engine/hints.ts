@@ -35,12 +35,18 @@ export interface HintChainEntry {
  *
  * `ghost` paints a value faintly into an empty cell, so a trial can
  * show what each move would put there without touching the board.
+ *
+ * `candidates` are the values a support cell still holds at the moment
+ * the step is made. A step that claims "these cells can only hold 1, 2
+ * and 3 between them" has to show them, or the player is taking it on
+ * trust (I13).
  */
 export interface HintStepCell {
   row: number;
   col: number;
   role: 'target' | 'support' | 'blocker' | 'conflict';
   ghost?: number;
+  candidates?: number[];
 }
 
 /** One frame of a stepped walkthrough: what it strikes off the target
@@ -384,6 +390,7 @@ function stepCells(
   struck: { row: number; col: number },
   support: { row: number; col: number }[],
   blockers: { row: number; col: number }[] = [],
+  cands?: Set<number>[][],
 ): HintStepCell[] {
   const out: HintStepCell[] = [
     { row: struck.row, col: struck.col, role: 'target' },
@@ -397,7 +404,14 @@ function stepCells(
       const key = `${row},${col}`;
       if (seen.has(key)) continue;
       seen.add(key);
-      out.push({ row, col, role });
+      // A support cell carries the candidates the sentence is about,
+      // so the board can draw the evidence (I13). A blocker is filled
+      // and shows its value already.
+      const candidates =
+        role === 'support' && cands
+          ? [...cands[row][col]].sort((a, b) => a - b)
+          : undefined;
+      out.push({ row, col, role, candidates });
     }
   };
   add(support, 'support');
@@ -442,7 +456,7 @@ function nakedSubsetElimination(
               col,
               value: v,
               detail: `Cells ${nameList(names)} can only hold ${nameList(vals)} between them.`,
-              cells: stepCells({ row, col }, combo),
+              cells: stepCells({ row, col }, combo, [], cands),
             };
           }
         }
@@ -499,7 +513,7 @@ function hiddenSubsetElimination(
               col: c,
               value: v,
               detail: `In one cage, ${nameList(vals)} can only go in cells ${nameList(names)}.`,
-              cells: stepCells({ row: r, col: c }, members),
+              cells: stepCells({ row: r, col: c }, members, [], cands),
             };
           }
         }
@@ -630,7 +644,7 @@ function connectedGroupElimination(
               `${nameList(vals)} between them. The ${v} can only be in ` +
               `${orList(homeNames)}, and ${cellLabel(target.row, target.col)} ` +
               `touches ${touches}.`,
-            cells: stepCells(target, combo),
+            cells: stepCells(target, combo, [], cands),
           };
         }
       }
@@ -669,7 +683,7 @@ function lockedCandidateElimination(
           col: nc,
           value: v,
           detail: `In one cage, ${v} can only go in ${nameList(names)}, and each of those touches ${cellLabel(nr, nc)}.`,
-          cells: stepCells({ row: nr, col: nc }, spots),
+          cells: stepCells({ row: nr, col: nc }, spots, [], cands),
         };
       }
     }
@@ -1620,11 +1634,16 @@ export function explainWhyNot(
         ? `${extra} more forced move${extra === 1 ? ' follows' : 's follow'}, and then `
         : '';
     const cc = trial.conflictCell;
+    // The asked cell drops its ghost here: the trial is over, so the
+    // card shows the value struck off its candidates instead of still
+    // sitting in the cell (I13).
+    const [, ...assumed] = trialSoFar(row, col, value, shown);
     steps.push({
       crossed: [value],
       reason: `${more}it dead-ends: ${trial.contradictionReason}. So ${label} can't be ${value}.`,
       cells: [
-        ...trialSoFar(row, col, value, shown),
+        { row, col, role: 'blocker' as const },
+        ...assumed,
         ...(cc ? [{ row: cc.row, col: cc.col, role: 'conflict' as const }] : []),
       ],
     });

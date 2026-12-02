@@ -1,4 +1,5 @@
 import type { CellBorders } from './cellBorders';
+import type { HighlightSides } from './Board';
 import type { HintNotes } from '../engine/hints';
 
 export type CellHighlight = 'assumption' | 'deduction' | 'contradiction' | 'conclusion' | null;
@@ -11,6 +12,10 @@ interface CellProps {
   isHinted: boolean;
   isDimmed: boolean;
   cellHighlight: CellHighlight;
+  /** Which sides of the highlight ring to draw. Null means all four;
+   *  a false side is one shared with a cell in the same highlight, so
+   *  the ring is drawn around the set and not around each cell (I13). */
+  highlightSides: HighlightSides | null;
   ghostValue: number;
   notes: Set<number>;
   /** A deductive hint's candidate-note reasoning, drawn in this cell
@@ -164,6 +169,7 @@ export function Cell({
   isHinted,
   isDimmed,
   cellHighlight,
+  highlightSides,
   ghostValue,
   notes,
   hintNotes,
@@ -203,9 +209,6 @@ export function Cell({
   // are always drawn; `bottom`/`right` only on the board's edge cells
   // (the outer frame). The selection ring is a separate child layer.
   const shadows: string[] = [];
-  if (cellHighlight) {
-    shadows.push(`inset 0 0 0 2px ${HIGHLIGHT_COLOR[cellHighlight]}`);
-  }
   const cage: string[] = [];
   const inner: string[] = [];
   if (borders.top === 'cage') {
@@ -272,6 +275,33 @@ export function Cell({
     borders.bottom === 'cage' ? `inset 0 -3px 0 0 ${hrc}` : `0 3px 0 0 ${hrc}`,
   ].join(', ');
 
+  // A hint step's highlight ring (ADR-0023). A raised child layer with
+  // the same per-edge geometry as the hint ring, for two reasons: as a
+  // parent box-shadow it was painted over by the hint ring on the very
+  // cell that mattered most, and it had no way to skip an edge. Sides
+  // shared with a cell in the same highlight are skipped, so a set of
+  // cells reads as one shape (I13).
+  const hlc = cellHighlight ? HIGHLIGHT_COLOR[cellHighlight] : null;
+  const hs = highlightSides ?? { top: true, right: true, bottom: true, left: true };
+  const highlightRingShadow = hlc
+    ? [
+        hs.top ? `inset 0 3px 0 0 ${hlc}` : null,
+        hs.left ? `inset 3px 0 0 0 ${hlc}` : null,
+        hs.right
+          ? borders.right === 'cage'
+            ? `inset -3px 0 0 0 ${hlc}`
+            : `3px 0 0 0 ${hlc}`
+          : null,
+        hs.bottom
+          ? borders.bottom === 'cage'
+            ? `inset 0 -3px 0 0 ${hlc}`
+            : `0 3px 0 0 ${hlc}`
+          : null,
+      ]
+        .filter(Boolean)
+        .join(', ')
+    : '';
+
   // A constrained region's evidence ring (ADR-0016) — the Forced move's
   // dominating cage. Blue (`--cell-deduction`), same per-edge geometry
   // as the hint ring so it lands cleanly on the grid line.
@@ -327,7 +357,9 @@ export function Cell({
         ...(shadows.length ? { boxShadow: shadows.join(', ') } : {}),
         // Raise a selected, hinted or region cell so its ring child's
         // outset segments sit above the neighbouring cells' grid lines.
-        ...(isSelected || hintNotes || isRegionCell ? { zIndex: 5 } : {}),
+        ...(isSelected || hintNotes || isRegionCell || cellHighlight
+          ? { zIndex: 5 }
+          : {}),
       }}
       onClick={onClick}
     >
@@ -335,7 +367,7 @@ export function Cell({
           cell but is reached by neither of its own edges. Drawn even
           when selected, since the selection ring no longer covers inner
           edges; suppressed only when a hint / region ring owns the cell. */}
-      {!hintNotes && !isRegionCell && borders.cornerTL && (
+      {!hintNotes && !isRegionCell && !cellHighlight && borders.cornerTL && (
         <span
           aria-hidden="true"
           style={{
@@ -352,7 +384,7 @@ export function Cell({
           (cell-ring-in). See `ringShadow` for the per-edge geometry. A
           notes hint or a region ring owns the cell, so its ring stands
           in for this one. */}
-      {isSelected && !hintNotes && !isRegionCell && (
+      {isSelected && !hintNotes && !isRegionCell && !cellHighlight && (
         <span
           aria-hidden="true"
           style={{
@@ -369,7 +401,7 @@ export function Cell({
           geometry as the selection ring, so an interior bottom/right
           edge sits *on* the grid line rather than beside it (which read
           as a thicker ring). See `hintRingShadow`. */}
-      {hintNotes && (
+      {hintNotes && !cellHighlight && (
         <span
           aria-hidden="true"
           style={{
@@ -378,6 +410,23 @@ export function Cell({
             pointerEvents: 'none',
             ...cornerRadius,
             boxShadow: hintRingShadow,
+            animation: 'cell-ring-in var(--motion-fast)',
+          }}
+        />
+      )}
+      {/* Highlight ring — the role a cell plays in the current hint
+          step (ADR-0023). It owns the cell outright: it replaces the
+          hint ring rather than stacking on it, which is what used to
+          bury the target cell's green under the step's amber. */}
+      {highlightRingShadow && (
+        <span
+          aria-hidden="true"
+          style={{
+            position: 'absolute',
+            inset: 0,
+            pointerEvents: 'none',
+            ...cornerRadius,
+            boxShadow: highlightRingShadow,
             animation: 'cell-ring-in var(--motion-fast)',
           }}
         />
@@ -397,7 +446,17 @@ export function Cell({
           }}
         />
       )}
-      {hintNotes ? (
+      {/* A ghost wins over the candidate grid: while a trial stands on
+          this cell holding that value, showing its candidates instead
+          would contradict the sentence (I13). */}
+      {ghostValue !== 0 && value === 0 ? (
+        <span
+          className="font-semibold text-amber-500 opacity-70"
+          style={{ fontSize: '42cqw', lineHeight: 1 }}
+        >
+          {ghostValue}
+        </span>
+      ) : hintNotes ? (
         <HintNotesView notes={hintNotes} />
       ) : regionSet ? (
         <RegionChip set={regionSet} />

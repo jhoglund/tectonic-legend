@@ -189,32 +189,6 @@ Queued 2026-05-17. Concrete improvement tasks — not yet scheduled into a phase
   out is one stop, arrows move focus and selection together, and nothing steals focus on
   mount.
 
-- **I13. Hint-step highlighting needs a drawing pass.** Raised 2026-12-02 by Jonas, from
-  the first play of [ADR-0023](decisions/ADR-0023-hint-steps-dim-the-board.md). The
-  dimming and the cell roles are right; the drawing is not. Three defects, all in
-  `Cell.tsx`'s box-shadow stack:
-  - **No candidates on the support cells.** A step claims "C2, C3 and D3 can only hold
-    1, 2 and 3", and those three cells show nothing. The player has to take the claim on
-    trust, which is the problem the ADR set out to fix. The notes grid (`HintNotes`)
-    currently only ever draws in the hint's target cell. A step should be able to put
-    candidates in any cell it names.
-  - **The green target ring is hidden.** It is the most important ring on the board and
-    the cage borders paint over it; only the bottom edge survives. Ring and cage line are
-    both insets on the same element and the cage entries are pushed first.
-  - **Double borders where two highlighted cells touch.** D2/E2 and C4/C5 in step 1,
-    C2/C3 and C3/D3 in step 2. Each cell rings itself, so a shared edge gets two 2px
-    insets side by side instead of one line.
-
-  Worth treating as one job: the three share the same cause, which is that a highlight
-  is drawn per cell with no knowledge of its neighbours. A ring around the *set* of
-  highlighted cells, drawn the way cage borders already are (`cellBorders.ts`), would
-  settle the second and third together.
-
-  **Widened 2026-12-02 by "Why not?"** ([ADR-0024](decisions/ADR-0024-why-not-answers-short-first.md)).
-  Its trial frames light five or six cells at once, so the doubled borders show up more
-  often, and the new `conflict` ring is as easy to lose under a cage line as the green
-  one. Same fix, more reason to do it.
-
 ---
 
 ## Play feedback, 2026-08-23
