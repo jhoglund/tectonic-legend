@@ -248,9 +248,11 @@ export function Board({
           const isHintCell =
             hint !== null && hint.row === r && hint.col === c;
           // A notes hint (ADR-0015) draws its reasoning in the cell; it
-          // rings the cell itself, so it suppresses the amber fill.
-          const cellHintNotes =
-            !cellOverlays && isHintCell ? hintNotes : null;
+          // rings the cell itself, so it suppresses the amber fill. It
+          // survives an overlay pass, because a stepped elimination
+          // dims the board *and* keeps crossing candidates off the
+          // target cell (ADR-0023).
+          const cellHintNotes = isHintCell ? hintNotes : null;
           const key = posKey(r, c);
           const overlay = cellOverlays?.get(key) ?? null;
           const isDimmed = cellOverlays !== null && !cellOverlays.has(key);

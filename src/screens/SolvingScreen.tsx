@@ -22,7 +22,19 @@ import {
 } from '../lib/unresolvedPuzzles';
 import { posKey } from '../engine/types';
 import type { Difficulty, GridSize } from '../engine/types';
-import type { HintNotes } from '../engine/hints';
+import type { HintNotes, HintStepCell } from '../engine/hints';
+import type { CellHighlight } from '../components/Cell';
+
+/** How a step's cell roles paint on the board (ADR-0023). The ring
+ *  colours are the chain's own semantic tokens, so both walkthroughs
+ *  read the same way: green for the cell in question, blue for the
+ *  cells that force it, amber for the filled cells in the way. */
+const STEP_HIGHLIGHT: Record<HintStepCell['role'], CellHighlight> = {
+  target: 'conclusion',
+  support: 'deduction',
+  blocker: 'assumption',
+  conflict: 'contradiction',
+};
 
 const TECHNIQUE_LABEL: Record<string, string> = {
   naked_single: 'Naked single',
@@ -33,6 +45,7 @@ const TECHNIQUE_LABEL: Record<string, string> = {
   reveal: 'Revealed cell',
   candidates: 'Candidates',
   check: 'Error check',
+  why_not: 'Why not?',
 };
 
 const DIFFICULTY_LABEL: Record<Difficulty, string> = {
@@ -155,6 +168,22 @@ export function SolvingScreen({
   );
 
   const cellOverlays = useMemo((): Map<string, CellOverlay> | null => {
+    // A stepped elimination dims the board down to the cells the
+    // current step actually argues about (ADR-0023). Unlike the
+    // contradiction chain this does not accumulate: each step stands
+    // on its own, so the player reads one claim at a time.
+    if (noteSteps) {
+      const step = noteSteps.steps[Math.min(chainStepIndex, noteSteps.steps.length - 1)];
+      if (!step || step.cells.length === 0) return null;
+      const overlays = new Map<string, CellOverlay>();
+      for (const { row, col, role, ghost } of step.cells) {
+        overlays.set(posKey(row, col), {
+          highlight: STEP_HIGHLIGHT[role],
+          ghostValue: ghost ?? 0,
+        });
+      }
+      return overlays;
+    }
     if (!chain || chainLength === 0) return null;
     const overlays = new Map<string, CellOverlay>();
     for (let i = 0; i <= chainStepIndex; i++) {
@@ -178,7 +207,7 @@ export function SolvingScreen({
       });
     }
     return overlays;
-  }, [chain, chainStepIndex, chainLength]);
+  }, [chain, chainStepIndex, chainLength, noteSteps]);
 
   // The candidate-note frame for the hint's target cell (ADR-0015).
   // A stepped pair-elimination hint accumulates crossings up to the
@@ -576,6 +605,7 @@ export function SolvingScreen({
               onJump={jumpToStep}
               onSkip={clearHint}
               onCellRef={handleCellClick}
+              badge={TECHNIQUE_LABEL[hint.type] ?? 'Hint'}
             />
           ) : hint ? (
             <div

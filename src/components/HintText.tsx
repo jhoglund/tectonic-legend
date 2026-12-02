@@ -12,6 +12,9 @@ const CELL_REF = /\b([A-H][1-9])\b/g;
 const IS_CELL_REF = /^[A-H][1-9]$/;
 const CELL_REF_OR_VALUE = /\b([A-H][1-9]|[1-8])\b/g;
 const IS_VALUE = /^[1-8]$/;
+/** Punctuation that must not be orphaned onto the next line when the
+ *  reference before it sits at a line break. */
+const TRAILING_PUNCT = /^[,.;:!?]+/;
 
 interface HintTextProps {
   text: string;
@@ -30,9 +33,10 @@ export function HintText({
   onCellRef,
 }: HintTextProps) {
   const splitter = emphasizeValues ? CELL_REF_OR_VALUE : CELL_REF;
+  const parts = text.split(splitter);
   return (
     <>
-      {text.split(splitter).map((part, i) => {
+      {parts.map((part, i) => {
         if (IS_VALUE.test(part) && emphasizeValues) {
           return (
             <strong
@@ -48,31 +52,43 @@ export function HintText({
             </strong>
           );
         }
-        // biome-ignore lint/suspicious/noArrayIndexKey: segments of one split string, position is the identity
-        if (!IS_CELL_REF.test(part)) return <span key={i}>{part}</span>;
+        if (!IS_CELL_REF.test(part)) {
+          // Punctuation that follows a reference is drawn with it, so
+          // it is dropped here — see the reference branch below.
+          const afterRef = i > 0 && IS_CELL_REF.test(parts[i - 1]);
+          return (
+            // biome-ignore lint/suspicious/noArrayIndexKey: segments of one split string, position is the identity
+            <span key={i}>{afterRef ? part.replace(TRAILING_PUNCT, '') : part}</span>
+          );
+        }
         const col = part.charCodeAt(0) - 65;
         const row = Number(part[1]) - 1;
+        // The reference and the punctuation after it travel as one
+        // unbreakable token, so a line never starts with a comma.
+        const trailing = TRAILING_PUNCT.exec(parts[i + 1] ?? '')?.[0] ?? '';
         return (
-          <button
-            // biome-ignore lint/suspicious/noArrayIndexKey: segments of one split string, position is the identity
-            key={i}
-            type="button"
-            onClick={() => onCellRef(row, col)}
-            className="cursor-pointer"
-            style={{
-              display: 'inline',
-              padding: 0,
-              border: 'none',
-              background: 'none',
-              font: 'inherit',
-              fontWeight: 700,
-              fontFamily: 'var(--font-mono)',
-              color: accent,
-              textDecoration: 'underline',
-            }}
-          >
-            {part}
-          </button>
+          // biome-ignore lint/suspicious/noArrayIndexKey: segments of one split string, position is the identity
+          <span key={`ref${i}`} style={{ whiteSpace: 'nowrap' }}>
+            <button
+              type="button"
+              onClick={() => onCellRef(row, col)}
+              className="cursor-pointer"
+              style={{
+                display: 'inline',
+                padding: 0,
+                border: 'none',
+                background: 'none',
+                font: 'inherit',
+                fontWeight: 700,
+                fontFamily: 'var(--font-mono)',
+                color: accent,
+                textDecoration: 'underline',
+              }}
+            >
+              {part}
+            </button>
+            {trailing}
+          </span>
         );
       })}
     </>

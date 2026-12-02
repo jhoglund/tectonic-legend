@@ -8,6 +8,8 @@ interface NotesStepperProps {
   onSkip: () => void;
   /** Marks the tapped cell reference on the board. */
   onCellRef: (row: number, col: number) => void;
+  /** Chip label for the technique being walked through. */
+  badge?: string;
 }
 
 /**
@@ -22,6 +24,7 @@ export function NotesStepper({
   onJump,
   onSkip,
   onCellRef,
+  badge = 'Pair elimination',
 }: NotesStepperProps) {
   const step = steps[stepIndex];
   const atStart = stepIndex <= 0;
@@ -46,7 +49,7 @@ export function NotesStepper({
           padding: '2px 10px',
         }}
       >
-        Pair elimination
+        {badge}
       </span>
 
       <div className="mb-2 flex items-center justify-between gap-2">

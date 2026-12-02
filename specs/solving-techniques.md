@@ -141,6 +141,14 @@ group value that is **absent from the members it cannot see**, because that valu
 nowhere else in the group to live. The full-connection case is just this with an empty
 disconnected set.
 
+**Explaining it.** The refinement is the one rule whose sentence cannot stop at the group.
+A player reading "C2, C3 and D3 hold 1, 2 and 3, so D4 is not 1" will look for a line
+between D4 and C2 and find none, because there is none: the strike works through *where
+the 1 can still live*. So the hint must name those cells and say the target touches them
+("the 1 can only be in C3 or D3, and D4 touches both"). Shipped 2026-12-02 with
+[ADR-0023](../docs/decisions/ADR-0023-hint-steps-dim-the-board.md), which also dims the
+board to the cells each step names.
+
 **Why it matters here and not in Sudoku.** A naked subset in Sudoku lives inside one
 house. In Tectonic, adjacency connects cells *across cage boundaries*, so a group can span
 several cages. The source page calls this out as the property it had overlooked, and the

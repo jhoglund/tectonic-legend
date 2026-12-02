@@ -9,6 +9,8 @@ import {
   findRevealHint,
   findCheckHint,
   classifyMove,
+  columnLetter,
+  explainWhyNot,
 } from '../engine/hints';
 import type { Hint } from '../engine/hints';
 import { encodeState, decodeState } from '../engine/urlCodec';
@@ -37,6 +39,9 @@ export function useGame(
   const [isGenerating, setIsGenerating] = useState(false);
   const [hint, setHint] = useState<Hint | null>(null);
   const [hintMode, setHintMode] = useState<HintMode>('logic');
+  // "Why not?" needs two taps: pick the mode, then name the value
+  // (ADR-0024). While armed, the keypad asks instead of entering.
+  const [whyNotArmed, setWhyNotArmed] = useState(false);
   // Logic-hint techniques surfaced this game, keyed by Hint.type. Reset
   // per game; the Solved screen reads it for the per-solve breakdown.
   const [techniquesUsed, setTechniquesUsed] = useState<Record<string, number>>({});
@@ -138,14 +143,32 @@ export function useGame(
     (row: number, col: number) => {
       if (!gameState) return;
       setSelectedCell([row, col]);
+      // An armed "Why not?" follows the selection, so the prompt names
+      // the cell the next keypad tap will actually ask about.
+      if (whyNotArmed) {
+        setHint({
+          row,
+          col,
+          value: 0,
+          reason: `Tap the value you think can\u2019t go in ${columnLetter(col)}${row + 1}.`,
+          type: 'why_not',
+        });
+      }
     },
-    [gameState]
+    [gameState, whyNotArmed]
   );
 
   const handleNumberInput = useCallback(
     (num: number) => {
       if (!gameState || !selectedCell) return;
       const [r, c] = selectedCell;
+      // An armed "Why not?" turns the next tap into a question about
+      // that value, so nothing is entered on the board.
+      if (whyNotArmed) {
+        setWhyNotArmed(false);
+        setHint(explainWhyNot(gameState.grid, gameState.puzzle.layout, r, c, num));
+        return;
+      }
       if (gameState.isClue[r][c]) return;
       setHint(null);
 
@@ -192,7 +215,7 @@ export function useGame(
 
       commit({ ...gameState, grid: newGrid, notes: newNotes, errors: newErrors, isSolved: solved });
     },
-    [gameState, selectedCell, notesMode, commit]
+    [gameState, selectedCell, notesMode, commit, whyNotArmed]
   );
 
   const handleClear = useCallback(() => {
@@ -368,11 +391,26 @@ export function useGame(
         const solved = isSolved(newGrid, gameState.puzzle.layout);
         commit({ ...gameState, grid: newGrid, notes: newNotes, errors: newErrors, isSolved: solved });
       }
+    } else if (activeMode === 'why_not') {
+      if (!selectedCell) {
+        setHint({ row: -1, col: -1, value: 0, reason: 'Select a cell first, then tap the value you are asking about.', type: 'why_not' });
+        return;
+      }
+      const [r, c] = selectedCell;
+      setWhyNotArmed(true);
+      setHint({
+        row: r,
+        col: c,
+        value: 0,
+        reason: `Tap the value you think can\u2019t go in ${columnLetter(c)}${r + 1}.`,
+        type: 'why_not',
+      });
     } else if (activeMode === 'check') {
       const h = findCheckHint(gameState.grid, gameState.puzzle.layout, gameState.puzzle.solution, gameState.isClue);
       setHint(h);
     }
   }, [gameState, selectedCell, hintMode, commit, gate]);
+
 
   const toggleNotes = useCallback(() => {
     setNotesMode((prev) => !prev);
@@ -380,6 +418,7 @@ export function useGame(
 
   const clearHint = useCallback(() => {
     setHint(null);
+    setWhyNotArmed(false);
   }, []);
 
   const getShareUrl = useCallback(() => {
@@ -428,6 +467,7 @@ export function useGame(
     isGenerating,
     hint,
     hintMode,
+    whyNotArmed,
     techniquesUsed,
     selfAppliedMoves,
     canUndo: past.length > 0,

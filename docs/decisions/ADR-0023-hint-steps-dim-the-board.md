@@ -1,0 +1,81 @@
+# ADR-0023: A hint step names its cells, and the board dims to them
+
+**Date:** 2026-12-02
+**Status:** Accepted, extends [ADR-0015](ADR-0015-candidate-notes-in-the-hint-cell.md) and [ADR-0016](ADR-0016-value-set-chip-for-constrained-regions.md)
+
+## Context
+
+A stepped pair-elimination hint ([ADR-0015](ADR-0015-candidate-notes-in-the-hint-cell.md))
+crosses candidates off the target cell one step at a time and prints a sentence for each
+step. The sentence names cells; the board does not point at them. The player reads "Cells
+C2, C3 and D3 see each other" and then has to find three coordinates on a 64-cell grid by
+eye before the claim means anything.
+
+Two problems surfaced together while reading a real Expert board:
+
+**The sentence was incomplete.** `connectedGroupElimination` implements the refinement in
+`solving-techniques.md` §6a: a cell connected to *some* group members loses a value that
+is absent from the members it *cannot* see. The code checks exactly that. The sentence
+only said the group holds those values, then jumped to the conclusion, so it read as a
+claim about a cell the target cannot even see. The deduction was sound and the
+explanation was a non sequitur.
+
+**The board stayed flat.** Everything the step talked about looked like everything it did
+not. The contradiction stepper already had the answer: `cellOverlays` rings the cells of
+the current chain step and dims the rest. Nothing fed that machinery from an elimination.
+
+## Decision
+
+**Every elimination carries the cells its sentence names, and the board dims to them.**
+
+`Elimination` and each frame of a `steps` walkthrough gain `cells: HintStepCell[]`, with
+three roles:
+
+| Role | Means | Ring |
+|---|---|---|
+| `target` | the cell being struck | `--cell-conclusion` |
+| `support` | an empty cell whose candidates carry the argument | `--cell-deduction` |
+| `blocker` | a filled cell whose value rules something out | `--cell-assumption` |
+
+All four strike producers fill it through one `stepCells` helper, so a cell never draws
+two rings. The opening step of a walkthrough ("D4 starts open to 1–5…") marks the filled
+cells that take those values, which until now were named in prose only.
+
+`SolvingScreen` builds `cellOverlays` from the current step, reusing the contradiction
+stepper's path, so a dimmed board costs no new rendering. **It does not accumulate.** The
+contradiction chain builds a story and keeps earlier links lit; an elimination makes one
+self-contained claim per step, so each step stands alone.
+
+The sentence is completed at the same time: the refinement now names where the value can
+still live and says the target touches those cells. The leap it used to make is the
+missing clause, not a missing rule.
+
+## Consequences
+
+- **The picture and the sentence agree.** Step 1 of the example board lights D4 and the
+  six filled cells that block 2, 4 and 5; step 2 lights D4 and the trio. 57 and 60 of the
+  64 cells dim, respectively.
+- **The candidate-note grid survives the dimming.** `Board` used to suppress a notes hint
+  whenever overlays were present, because only the contradiction chain produced overlays
+  and it never carries notes. The target cell now needs both at once.
+- **No new design tokens.** The roles map onto the four chain tokens
+  (design-tokens §4), so both walkthroughs read the same way and dark mode is already
+  handled.
+- **Every future technique inherits it.** A new strike producer must supply its cells, and
+  the compiler says so. That is deliberate: a technique that cannot name the cells it
+  leans on cannot explain itself either.
+- **The roles are about argument, not chain position.** `assumption` means "filled cell in
+  the way" here and "the cell we guessed" in a contradiction chain. Same colour, different
+  sentence. Accepted because the player meets one walkthrough at a time, but it is the
+  first place to look if the two ever appear together.
+
+## Alternatives considered
+
+- **Reuse `regions` (ADR-0016) for the group.** It already draws a set of cells with a
+  value-set chip. Rejected: `regions` is a property of the whole hint, not of a step, and
+  it says "these cells hold this set", which is only one of the three roles a step needs.
+- **Accumulate like the contradiction chain.** Rejected: by the last step the board would
+  be lit everywhere the walkthrough had ever pointed, which is the flat board again.
+- **Fix only the sentence.** Rejected. It was the smaller half. The reading problem was
+  that a correct sentence still made the player hunt for coordinates, and three rounds of
+  "why can't X be Y?" on one hint came from the board, not the prose.

@@ -1,6 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import { generatePuzzle } from './generator';
-import { findHint, classifyMove, trimStepsToContradiction } from './hints';
+import {
+  findHint,
+  classifyMove,
+  trimStepsToContradiction,
+  explainWhyNot,
+} from './hints';
 import type { PuzzleLayout, Group, Position } from './types';
 
 /**
@@ -277,6 +282,62 @@ describe('connected groups (cross-cage, solving-techniques §6a)', () => {
     expect(boardsWhereItFired).toBeGreaterThan(0);
   });
 
+  it('names where the value can still live, not just the group', () => {
+    // The refinement (§6a) strikes a value because every cell that
+    // could still hold it touches the target. A sentence that stops at
+    // "the group holds 1, 2 and 3" asks the player to accept a claim
+    // about cells the target cannot see, so the explanation must name
+    // the homes and say the target touches them (ADR-0023).
+    let checked = 0;
+    for (let seed = 1001; seed <= 1006; seed++) {
+      const puzzle = generatePuzzle(5, 5, 'expert', seed);
+      const grid = puzzle.clues.map((row) => [...row]);
+
+      for (let step = 0; step < 300; step++) {
+        const hint = findHint(grid, puzzle.layout);
+        if (!hint || hint.value === 0) break;
+        if (hint.reason.includes(CROSS_CAGE)) {
+          expect(hint.reason).toMatch(/The \d+ can only be in /);
+          expect(hint.reason).toMatch(/touches (it|both|all of them)\./);
+          checked++;
+        }
+        grid[hint.row][hint.col] = hint.value;
+        if (grid.every((row) => row.every((v) => v !== 0))) break;
+      }
+    }
+    expect(checked).toBeGreaterThan(0);
+  });
+
+  it('gives every walkthrough step the cells it argues about', () => {
+    // The board dims to these cells, so a step without them would dim
+    // the whole board (ADR-0023).
+    let checked = 0;
+    for (let seed = 1001; seed <= 1006; seed++) {
+      const puzzle = generatePuzzle(5, 5, 'expert', seed);
+      const grid = puzzle.clues.map((row) => [...row]);
+
+      for (let step = 0; step < 300; step++) {
+        const hint = findHint(grid, puzzle.layout);
+        if (!hint || hint.value === 0) break;
+        if (hint.notes?.kind === 'steps') {
+          for (const frame of hint.notes.steps) {
+            const targets = frame.cells.filter((c) => c.role === 'target');
+            expect(targets).toEqual([
+              { row: hint.row, col: hint.col, role: 'target' },
+            ]);
+            // One ring per cell, or two would fight over the same cell.
+            const keys = frame.cells.map((c) => `${c.row},${c.col}`);
+            expect(new Set(keys).size).toBe(keys.length);
+            checked++;
+          }
+        }
+        grid[hint.row][hint.col] = hint.value;
+        if (grid.every((row) => row.every((v) => v !== 0))) break;
+      }
+    }
+    expect(checked).toBeGreaterThan(0);
+  });
+
   it('only groups a cell with cells it truly sees', () => {
     // Two cells in different cages that are NOT king-adjacent are not
     // connected, so they can never form a group. A 1x5 strip of 1-cell
@@ -286,5 +347,120 @@ describe('connected groups (cross-cage, solving-techniques §6a)', () => {
     const layout = makeLayout([[0, 1, 2, 3, 4]]);
     const hint = findHint(empty(1, 5), layout);
     if (hint) expect(hint.reason).not.toContain(CROSS_CAGE);
+  });
+});
+
+describe('explainWhyNot (ADR-0024)', () => {
+  /** A partly solved expert board, plus its solution. */
+  function board(seed: number) {
+    const { layout, clues, solution } = generatePuzzle(5, 5, 'expert', seed);
+    const grid = clues.map((row) => [...row]);
+    // Fill a few cells the logic search is sure of, so the board has
+    // the half-solved shape a player actually asks questions from.
+    for (let i = 0; i < 6; i++) {
+      const hint = findHint(grid, layout);
+      if (!hint || hint.value === 0) break;
+      grid[hint.row][hint.col] = hint.value;
+    }
+    return { layout, grid, solution };
+  }
+
+  it('never claims the right value is impossible', () => {
+    // The soundness test. Asked about the value that actually belongs
+    // in a cell, the answer may say "nothing rules it out" but must
+    // never cross it off.
+    for (let seed = 2001; seed <= 2006; seed++) {
+      const { layout, grid, solution } = board(seed);
+      for (let r = 0; r < layout.rows; r++) {
+        for (let c = 0; c < layout.cols; c++) {
+          if (grid[r][c] !== 0) continue;
+          const hint = explainWhyNot(grid, layout, r, c, solution[r][c]);
+          const notes = hint.notes?.kind === 'steps' ? hint.notes : null;
+          const crossed = (notes?.steps ?? []).flatMap((step) => step.crossed);
+          expect(crossed).not.toContain(solution[r][c]);
+        }
+      }
+    }
+  });
+
+  it('stays short — the whole point of the redesign', () => {
+    // A trial is capped at one opening card, three forced moves and
+    // one dead end; everything else is a single card.
+    for (let seed = 2001; seed <= 2006; seed++) {
+      const { layout, grid } = board(seed);
+      for (let r = 0; r < layout.rows; r++) {
+        for (let c = 0; c < layout.cols; c++) {
+          if (grid[r][c] !== 0) continue;
+          const cage = layout.groups[layout.cellGroup[r][c]].cells.length;
+          for (let v = 1; v <= cage; v++) {
+            const hint = explainWhyNot(grid, layout, r, c, v);
+            const notes = hint.notes?.kind === 'steps' ? hint.notes : null;
+            expect(notes?.steps.length ?? 0).toBeLessThanOrEqual(5);
+          }
+        }
+      }
+    }
+  });
+
+  it('answers a value already taken nearby in one card', () => {
+    for (let seed = 2001; seed <= 2006; seed++) {
+      const { layout, grid } = board(seed);
+      let checked = 0;
+      for (let r = 0; r < layout.rows && checked < 3; r++) {
+        for (let c = 0; c < layout.cols && checked < 3; c++) {
+          if (grid[r][c] !== 0) continue;
+          const group = layout.groups[layout.cellGroup[r][c]];
+          const taken = group.cells
+            .map(({ row, col }) => grid[row][col])
+            .find((v) => v !== 0);
+          if (!taken) continue;
+          const hint = explainWhyNot(grid, layout, r, c, taken);
+          const notes = hint.notes?.kind === 'steps' ? hint.notes : null;
+          expect(notes?.steps).toHaveLength(1);
+          expect(notes!.steps[0].crossed).toContain(taken);
+          // It names the cell holding the value, so the board can
+          // ring it (ADR-0023).
+          expect(notes!.steps[0].cells.length).toBeGreaterThan(1);
+          checked++;
+        }
+      }
+    }
+  });
+
+  it('refuses a cell that already has a value, and a value past the cage', () => {
+    const { layout, grid } = board(2001);
+    let filled: [number, number] | null = null;
+    for (let r = 0; r < layout.rows && !filled; r++) {
+      for (let c = 0; c < layout.cols && !filled; c++) {
+        if (grid[r][c] !== 0) filled = [r, c];
+      }
+    }
+    const [fr, fc] = filled!;
+    expect(explainWhyNot(grid, layout, fr, fc, 1).reason).toMatch(/already holds/);
+
+    let empty: [number, number] | null = null;
+    for (let r = 0; r < layout.rows && !empty; r++) {
+      for (let c = 0; c < layout.cols && !empty; c++) {
+        if (grid[r][c] === 0) empty = [r, c];
+      }
+    }
+    const [er, ec] = empty!;
+    const cage = layout.groups[layout.cellGroup[er][ec]].cells.length;
+    const hint = explainWhyNot(grid, layout, er, ec, cage + 1);
+    expect(hint.reason).toMatch(new RegExp(`1 to ${cage}`));
+  });
+
+  it('points at a decidable cell when nothing rules the value out', () => {
+    for (let seed = 2001; seed <= 2006; seed++) {
+      const { layout, grid } = board(seed);
+      const next = findHint(grid, layout);
+      if (!next || next.value === 0) continue;
+      // Ask about the decidable cell's own answer: nothing can rule it
+      // out, so the card must redirect rather than cross anything off.
+      const hint = explainWhyNot(grid, layout, next.row, next.col, next.value);
+      const notes = hint.notes?.kind === 'steps' ? hint.notes : null;
+      expect(notes!.steps[0].crossed).toHaveLength(0);
+      expect(notes!.steps[0].reason).toMatch(/settle right now/);
+    }
   });
 });

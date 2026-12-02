@@ -13,6 +13,11 @@ const HINT_MODES: { mode: HintMode; label: string; description: string }[] = [
     description: 'Lists the possible values for the selected cell',
   },
   {
+    mode: 'why_not',
+    label: "Why not?",
+    description: 'Asks why one value can\u2019t go in the selected cell',
+  },
+  {
     mode: 'reveal',
     label: 'Reveal cell',
     description: 'Fills in the correct answer for the selected cell',

@@ -98,6 +98,7 @@ Per [`docs/market-research.md`](docs/market-research.md) §2 — freemium + subs
 | Naked & hidden single hints | ✅ | ✅ |
 | Forced-move / pair-elimination hints | ✅ (limited per day) | ✅ unlimited |
 | Contradiction-chain hints | — | ✅ |
+| "Why not?" — why a value can't go in a cell | ✅ | ✅ |
 | Stats — solve performance | ✅ | ✅ |
 | Stats — technique mastery | — | ✅ |
 | Daily puzzle (today) | ✅ | ✅ |

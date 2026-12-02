@@ -49,7 +49,7 @@ export interface GameState {
 
 export type Difficulty = 'easy' | 'medium' | 'hard' | 'expert';
 export type GridSize = '5x5' | '8x8';
-export type HintMode = 'logic' | 'candidates' | 'reveal' | 'check';
+export type HintMode = 'logic' | 'candidates' | 'reveal' | 'check' | 'why_not';
 
 export function posKey(row: number, col: number): string {
   return `${row},${col}`;
