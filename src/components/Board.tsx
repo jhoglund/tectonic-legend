@@ -6,6 +6,7 @@ import { columnLetter } from '../engine/hints';
 import { Cell } from './Cell';
 import type { CellHighlight } from './Cell';
 import { computeBorders } from './cellBorders';
+import type { CellEdge } from './cellBorders';
 
 /** Number of distinct cage tints in the design palette
  *  (`--cage-1`…`--cage-5`). The greedy plain-smallest coloring would
@@ -97,6 +98,20 @@ export interface HighlightSides {
   left: boolean;
 }
 
+/** A concave corner of a highlight set's outline, falling inside one
+ *  cell: the set wraps round the cell diagonally outside that corner, so
+ *  this cell draws neither of the two sides meeting there and has to
+ *  close the turn itself. The two edges say which grid lines the
+ *  neighbours' bands clear, which is where the legs have to meet them
+ *  (`bendLegs` in Cell). */
+export interface RingBend {
+  corner: 'tl' | 'tr' | 'bl' | 'br';
+  /** The line the cell above / below steps over on its left or right. */
+  vertical: CellEdge;
+  /** The line the cell beside steps over on its top or bottom. */
+  horizontal: CellEdge;
+}
+
 interface BoardProps {
   gameState: GameState;
   selectedCell: [number, number] | null;
@@ -179,10 +194,16 @@ export function Board({
     gridTemplateColumns: `repeat(${cols}, 1fr)`,
     borderRadius: 'var(--radius-card)',
     overflow: 'hidden',
+    // A thumbnail keeps the lines proportional. It never draws a ring,
+    // so its content only has to clear the cage line, not a ring and a
+    // gap as well: at this size the full inset would crush the digits.
     ...(compact
       ? {
           '--border-cage-width': '1px',
           '--border-inner-width': '0.5px',
+          '--ring-width': '1.5px',
+          '--ring-gap': '0.5px',
+          '--cell-content-inset': 'calc(var(--border-cage-width) + 1px)',
           '--radius-card': '5px',
         }
       : {}),
@@ -288,6 +309,36 @@ export function Board({
                 left: !sameHl(r, c - 1),
               }
             : null;
+          // Where the set wraps round the cell diagonally outside a
+          // corner, the outline turns inside this cell: both sides there
+          // are shared, so the cell draws neither, and the two
+          // neighbours' bands stop at its edge. It closes the turn with
+          // two legs, placed from those neighbours' own insets.
+          const highlightBends: RingBend[] = [];
+          if (overlay?.highlight) {
+            const turns = [
+              ['tl', -1, -1],
+              ['tr', -1, 1],
+              ['bl', 1, -1],
+              ['br', 1, 1],
+            ] as const;
+            for (const [corner, dr, dc] of turns) {
+              if (
+                !sameHl(r + dr, c) ||
+                !sameHl(r, c + dc) ||
+                sameHl(r + dr, c + dc)
+              ) {
+                continue;
+              }
+              const up = computeBorders(r + dr, c, layout);
+              const side = computeBorders(r, c + dc, layout);
+              highlightBends.push({
+                corner,
+                vertical: dc < 0 ? up.left : up.right,
+                horizontal: dr < 0 ? side.top : side.bottom,
+              });
+            }
+          }
           // A step can put candidates in any cell it names, not just
           // the hint's own target cell (I13).
           const overlayNotes: HintNotes | null =
@@ -314,6 +365,7 @@ export function Board({
               notes={notes[r][c]}
               hintNotes={cellHintNotes ?? overlayNotes}
               highlightSides={highlightSides}
+              highlightBends={highlightBends}
               isRegionCell={regionCells?.ring.has(key) ?? false}
               regionSet={regionCells?.chip.get(key) ?? null}
               groupSize={groupSize}

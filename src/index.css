@@ -75,6 +75,18 @@
   --border-inner-target-l: 0.66;        /* inner-border lightness target (66%) */
   --border-inner-blend: 0.40;           /* 0 = invisible, 1 = full shift */
 
+  /* --- Board: rings (specs/cell-states.md) ---------------------
+     A ring is the outline of its region, laid --ring-gap inside the
+     grid line on every segment. The gap is measured from the line and
+     not from the cell, so it reads the same on all four sides and a
+     dark ring never fuses with the cage line into one thick border. */
+  --ring-width: 3px;                    /* every ring, told apart by colour */
+  --ring-gap: 1px;                      /* line to ring, on every segment */
+  /* Content keeps clear of the widest line, the gap and a ring, plus a
+     margin. The same box in every cell, ringed or not, so a hint
+     appearing cannot shift a digit. */
+  --cell-content-inset: calc(var(--border-cage-width) + var(--ring-gap) + var(--ring-width) + 2px);
+
   /* Inner border = the cage fill with its lightness shifted toward
      --border-inner-target-l, hue + chroma preserved. Defined once;
      re-resolves under dark mode because var(--cage-N) is substituted

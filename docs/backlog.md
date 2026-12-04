@@ -3,7 +3,7 @@
 > Single tracker for in-progress, planned, and intent-only work. Solo project — kept lightweight.
 > Decisions live in [`decisions/`](decisions/). Open questions are at the bottom.
 
-**Last updated:** 2026-12-03
+**Last updated:** 2026-12-04
 
 ---
 
@@ -198,6 +198,17 @@ Queued 2026-05-17. Concrete improvement tasks — not yet scheduled into a phase
   filed its time, its personal-best comparison and its analytics under the wrong grade
   and size. Verified both ways: a share link reports Expert · 8×8 over 64 cells, the
   daily still reports Medium · 5×5 over 25.
+- **I14. ✅ One ring geometry, drawn from the grid line.** Done 2026-12-04.
+  [`specs/cell-states.md`](../specs/cell-states.md) is now the source of truth for every
+  cell state, drawn to scale at
+  <https://claude.ai/artifact/MqZmNo7K9s6LM7PvPedPYZ>, and
+  [ADR-0026](decisions/ADR-0026-ring-is-an-outline-measured-from-the-line.md) records the
+  decision. A ring is the outline of its region, laid 1px inside its own grid line on
+  every segment, drawn per cell with two legs at a set's concave corners. It closed
+  eleven defects, five of them found while writing the spec: rings swallowing the grid,
+  notched inner bends, a 1px line cutting the frame, a dark ring fusing with the cage
+  line, and an uneven gap. Checked against the spec's eleven criteria on a rendered
+  board at 2x device pixels.
 
 ---
 

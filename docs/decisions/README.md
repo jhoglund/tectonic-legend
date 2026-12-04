@@ -58,3 +58,7 @@ The decision itself. 1–3 sentences.
 | [0020](ADR-0020-sync-off-supabase-cloudflare-worker.md) | Profile sync off Supabase to a Cloudflare Worker + KV | Accepted |
 | [0021](ADR-0021-expert-is-deductive-not-search.md) | Every difficulty is deductive; Expert means advanced deduction, not search | Accepted |
 | [0022](ADR-0022-legend-gate-drops-contradiction-chain.md) | Drop `contradiction-chain` from the Legend gate | Accepted |
+| [0023](ADR-0023-hint-steps-dim-the-board.md) | A hint step dims the board | Accepted |
+| [0024](ADR-0024-why-not-answers-short-first.md) | "Why not?" answers short first | Accepted |
+| [0025](ADR-0025-one-ring-geometry.md) | Every ring on the board is drawn the same way | Superseded by ADR-0026 |
+| [0026](ADR-0026-ring-is-an-outline-measured-from-the-line.md) | A ring is the outline of its region, measured from the grid line | Accepted |

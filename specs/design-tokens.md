@@ -77,6 +77,22 @@ A cell's cage fill supersedes `surface-cell` on the board. `surface-cell` remain
 
 The board container paints the outer frame; each cell paints only its top + left edge, so every internal line is drawn exactly once at the intended width.
 
+### Rings
+
+A ring is the outline of a cell or of a set of cells: the selection, a notes hint, a
+constrained region, a hint step's highlight. One width and one gap for all of them, so
+they are told apart by colour alone. See [`cell-states.md`](cell-states.md) for the
+geometry and the success criteria.
+
+| Token | Value | Usage |
+|-------|-------|-------|
+| `ring-width` | `3px` | Every ring on the board |
+| `ring-gap` | `1px` | Line to ring, measured from the grid line and not from the cell, so the gap reads the same on all four sides and a dark ring never fuses with the cage line |
+| `cell-content-inset` | derived | `border-cage-width + ring-gap + ring-width + 2px` (8px). The content box of every cell, ringed or not, so a hint appearing cannot shift a digit. |
+
+`Board` halves the three line and ring widths in `compact` mode (board thumbnails), which
+keeps the content inset proportional without a second token.
+
 ### Cell value text
 
 | Token | Light | Dark |

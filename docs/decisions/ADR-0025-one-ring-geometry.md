@@ -1,8 +1,10 @@
 # ADR-0025: Every ring on the board is drawn the same way
 
 **Date:** 2026-12-04
-**Status:** Accepted, supersedes the drawing half of
-[ADR-0023](ADR-0023-hint-steps-dim-the-board.md)'s amendments
+**Status:** Superseded by
+[ADR-0026](ADR-0026-ring-is-an-outline-measured-from-the-line.md). It supersedes the
+drawing half of [ADR-0023](ADR-0023-hint-steps-dim-the-board.md)'s amendments; one helper
+for every ring stands, the geometry under it does not.
 
 ## Context
 
