@@ -4,11 +4,11 @@
 > onto the Apple App Store. Pairs with [`docs/backlog.md`](backlog.md) Phase 5.
 >
 > **Status:** Pre-submission, but much further along than the first draft assumed.
-> The iOS shell is scaffolded and **build 7 is on TestFlight**; the paywall is built
+> The iOS shell is scaffolded and **build 11 is on TestFlight**; the paywall is built
 > and wired. What remains is Apple-account work, assets, and the privacy artifacts.
 > Sections 3 onward are still plan, not record.
 >
-> **Last updated:** 2026-08-23
+> **Last updated:** 2026-12-04
 
 This guide is built from the App Store skills listed in §8. They used to live in this
 repo under `.claude/skills/`; they were moved to `~/.claude/skills/` on 2026-06-05
@@ -26,8 +26,8 @@ document, this section wins.*
 
 - **Platform:** Vite 8 + React 19 + TypeScript, wrapped by **Capacitor 8** (SPM-based,
   no CocoaPods). `ios/App/App.xcodeproj` exists, bundle id
-  **`com.jhoglund.tectonic`**, marketing version **1.0**, build **7**. Build 7 is
-  uploaded to TestFlight and runs on Jonas's phone. Web also deploys to GitHub Pages on
+  **`com.jhoglund.tectonic`**, marketing version **1.0**, build **11**, App Store
+  Connect Apple ID **6772733743**. Build 11 was uploaded to TestFlight on 2026-12-04. Web also deploys to GitHub Pages on
   every push to `main`.
 - **Backend:** a **Cloudflare Worker + KV** (`tectonic-sync`) syncing one player-profile
   blob ([ADR-0020](decisions/ADR-0020-sync-off-supabase-cloudflare-worker.md),
@@ -481,30 +481,66 @@ iOS the app supports) can be lower — iOS 16 or 17 is a reasonable floor for a
 WebView app; verify Capacitor's own minimum.
 
 CLI archive (matches Jonas's "drive it from the CLI, stay out of Xcode" workflow
-in his global iOS-build preference):
+in his global iOS-build preference). Bump `CURRENT_PROJECT_VERSION` in
+`ios/App/App.xcodeproj/project.pbxproj` first, in both the Debug and Release
+blocks, then set `ASC_KEY_ID` and `ASC_ISSUER_ID` from the credential store and
+run:
 
 ```bash
-npm run build && npx cap sync ios
-xcodebuild -workspace ios/App/App.xcworkspace \
+npm run sync:ios
+xcodebuild -project ios/App/App.xcodeproj \
   -scheme App \
   -configuration Release \
   -sdk iphoneos \
+  -destination 'generic/platform=iOS' \
   -archivePath build/App.xcarchive \
+  -allowProvisioningUpdates \
   archive
 xcodebuild -exportArchive \
   -archivePath build/App.xcarchive \
   -exportOptionsPlist ios/ExportOptions.plist \
-  -exportPath build/
-xcrun altool --upload-app --type ios \
-  --file build/App.ipa \
-  --username "$APPLE_ID" \
-  --password "$APP_SPECIFIC_PASSWORD"
+  -exportPath build/ \
+  -allowProvisioningUpdates
+xcrun altool --upload-app -f build/App.ipa -t ios \
+  --apple-id 6772733743 \
+  --apiKey "$ASC_KEY_ID" \
+  --apiIssuer "$ASC_ISSUER_ID"
 ```
 
-`ExportOptions.plist` needs `method = app-store-connect` and the team ID.
-`$APP_SPECIFIC_PASSWORD` is generated at appleid.apple.com (not the Apple ID
-password). `xcrun notarytool`/`altool` upload works; `Transporter.app` is the
-GUI alternative.
+Three things that cost an hour on 2026-12-04, each the reason for a flag above:
+
+- **`-project`, not `-workspace`.** This project is SPM-based with no CocoaPods, so
+  `ios/App/App.xcworkspace` does not exist. `xcodebuild` says only
+  `'ios/App/App.xcworkspace' does not exist`, which reads like a broken checkout.
+- **Pass `--apple-id`.** Without it altool looks the app up by bundle id, and that
+  lookup fails whenever the App Store Connect API refuses the account for any reason.
+  It then reports `Unable to find Apple ID for Bundle ID ... Either create this app in
+  App Store Connect first`, which is misleading: the app record was there all along.
+- **Upload with the App Store Connect API key, not an Apple ID and app-specific
+  password.** The key id, issuer id and the `.p8` path are recorded in the hybris
+  credential store (`hybris/CREDENTIALS.md`), not here. `xcodebuild -exportArchive
+  destination=upload` uses Xcode's cached account instead and expires.
+
+`ExportOptions.plist` needs `method = app-store-connect` and the team ID; it is
+committed at `ios/ExportOptions.plist`. `Transporter.app` is the GUI alternative.
+
+### 4.4b When the upload is refused over an agreement
+
+A 403 `FORBIDDEN.REQUIRED_AGREEMENTS_MISSING_OR_EXPIRED` means an Apple agreement has
+lapsed, and it blocks every upload until it is signed again. The **Free Apps Agreement**
+is the one that gates uploads; it runs for a year and went stale on 2026-12-04, taking a
+build with it. Sign it at <https://appstoreconnect.apple.com/business>, where it should
+read Active.
+
+The **Paid Apps Agreement** is a separate thing and does **not** gate uploads or a free
+release. It needs a bank account and tax forms before it leaves `Pending User Info`, and
+it is required only to submit in-app purchases for review, so it has to be Active before
+the paywall ships. Bank verification and the Swedish tax form take days, so start that
+weeks ahead rather than at submission.
+
+Note that while an agreement is lapsed, the App Store Connect API hides every app, so
+`altool --list-apps` reports "No applications found" and the bundle-id lookup fails.
+Neither means the app record is gone.
 
 ### 4.5 TestFlight
 
