@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 import type { CellBorders, CellEdge } from './cellBorders';
-import type { HighlightSides, RingBend } from './Board';
+import type { HighlightSides, RingBend, RingEdges } from './Board';
 import type { HintNotes } from '../engine/hints';
 
 export type CellHighlight = 'assumption' | 'deduction' | 'contradiction' | 'conclusion' | null;
@@ -17,10 +17,20 @@ interface CellProps {
    *  a false side is one shared with a cell in the same highlight, so
    *  the ring is drawn around the set and not around each cell (I13). */
   highlightSides: HighlightSides | null;
+  /** The line each side of a highlight set's outline steps over here.
+   *  A whole straight run shares one, so the band cannot step where the
+   *  line beside it changes weight (`runEdge` in Board). */
+  highlightEdges: RingEdges | null;
   /** Concave corners of a highlight set's outline that fall inside this
    *  cell, with the neighbours' insets the legs have to meet. Empty for
    *  a single cell, and for a cell on a straight run (see `bendLegs`). */
   highlightBends: RingBend[];
+  /** The line each side of this cell's region ring steps over, one per
+   *  straight run of the region's edge (`runEdge` in Board). */
+  regionEdges: RingEdges | null;
+  /** A hint step owns the board: cells it does not name are dimmed, and
+   *  a cell it names dims its own grid lines to match (ADR-0023). */
+  inStep: boolean;
   ghostValue: number;
   notes: Set<number>;
   /** A deductive hint's candidate-note reasoning, drawn in this cell
@@ -70,6 +80,9 @@ const ALL_SIDES: HighlightSides = {
 interface Ring {
   color: string;
   sides: HighlightSides;
+  /** The line each side steps over. A single cell's ring takes the
+   *  cell's own four edges; a set's takes one per straight run. */
+  edges: RingEdges;
   bends: RingBend[];
 }
 
@@ -307,7 +320,10 @@ export function Cell({
   isDimmed,
   cellHighlight,
   highlightSides,
+  highlightEdges,
+  regionEdges,
   highlightBends,
+  inStep,
   ghostValue,
   notes,
   hintNotes,
@@ -324,7 +340,8 @@ export function Cell({
   // Transient hint / error states override the fill via a Tailwind
   // class and take precedence over the selection tint.
   const stateBgClass = isHinted ? 'bg-amber-300' : isError ? 'bg-red-200' : '';
-  const dimClass = isDimmed ? 'opacity-30' : '';
+  // The dim is a token, because a named cell's lines have to match it.
+  const dimStyle = isDimmed ? { opacity: 'var(--dim-opacity)' } : {};
   // The selected cell gets the `.cell-selected` cage-tint class — a
   // darker tint of its own cage — unless a hint / error already owns
   // it. A notes hint owns the cell too: its ring stands in for the
@@ -352,29 +369,38 @@ export function Cell({
   // is one region and one claim while the step lasts, so it has one
   // outline and nothing inside it. Every other line is drawn in full,
   // whatever rings sit beside it.
+  //
+  // While a step owns the board, a cell it does not name fades whole,
+  // lines and all. A cell it does name keeps its fill, so it draws its
+  // own lines at the same strength instead: otherwise a named cell
+  // stands out with two dark sides (its own top and left) and two faint
+  // ones (its neighbours'), which is not a border anyone drew.
+  const dimLines = inStep && !isDimmed;
+  const cageLine = dimLines ? 'var(--border-cage-dim)' : 'var(--border-cage)';
+  const innerLine = dimLines ? 'var(--cell-inner-dim)' : 'var(--cell-inner)';
   const setSides = cellHighlight ? (highlightSides ?? ALL_SIDES) : ALL_SIDES;
   const shadows: string[] = [];
   const cage: string[] = [];
   const inner: string[] = [];
   if (setSides.top) {
     if (borders.top === 'cage') {
-      cage.push('inset 0 var(--border-cage-width) 0 0 var(--border-cage)');
+      cage.push(`inset 0 var(--border-cage-width) 0 0 ${cageLine}`);
     } else if (borders.top === 'inner') {
-      inner.push('inset 0 var(--border-inner-width) 0 0 var(--cell-inner)');
+      inner.push(`inset 0 var(--border-inner-width) 0 0 ${innerLine}`);
     }
   }
   if (setSides.left) {
     if (borders.left === 'cage') {
-      cage.push('inset var(--border-cage-width) 0 0 0 var(--border-cage)');
+      cage.push(`inset var(--border-cage-width) 0 0 0 ${cageLine}`);
     } else if (borders.left === 'inner') {
-      inner.push('inset var(--border-inner-width) 0 0 0 var(--cell-inner)');
+      inner.push(`inset var(--border-inner-width) 0 0 0 ${innerLine}`);
     }
   }
   if (borders.bottom === 'cage') {
-    cage.push('inset 0 calc(-1 * var(--border-cage-width)) 0 0 var(--border-cage)');
+    cage.push(`inset 0 calc(-1 * var(--border-cage-width)) 0 0 ${cageLine}`);
   }
   if (borders.right === 'cage') {
-    cage.push('inset calc(-1 * var(--border-cage-width)) 0 0 0 var(--border-cage)');
+    cage.push(`inset calc(-1 * var(--border-cage-width)) 0 0 0 ${cageLine}`);
   }
   shadows.push(...cage, ...inner);
 
@@ -391,10 +417,17 @@ export function Cell({
   // used to bury a target cell's green under a step's amber. The brand
   // colour is a fallback for the rare selected-while-hinted cell, where
   // the amber state fill means there is no `--cell-sel-ring`.
+  const cellEdges: RingEdges = {
+    top: borders.top,
+    right: borders.right,
+    bottom: borders.bottom,
+    left: borders.left,
+  };
   const ring: Ring | null = cellHighlight
     ? {
         color: HIGHLIGHT_COLOR[cellHighlight],
         sides: setSides,
+        edges: highlightEdges ?? cellEdges,
         bends: highlightBends,
       }
     : hintNotes
@@ -403,14 +436,21 @@ export function Cell({
             ? HIGHLIGHT_COLOR.conclusion
             : HIGHLIGHT_COLOR.assumption,
           sides: ALL_SIDES,
+          edges: cellEdges,
           bends: [],
         }
       : isRegionCell
-        ? { color: 'var(--cell-deduction)', sides: ALL_SIDES, bends: [] }
+        ? {
+            color: 'var(--cell-deduction)',
+            sides: ALL_SIDES,
+            edges: regionEdges ?? cellEdges,
+            bends: [],
+          }
         : isSelected
           ? {
               color: 'var(--cell-sel-ring, var(--brand-600))',
               sides: ALL_SIDES,
+              edges: cellEdges,
               bends: [],
             }
           : null;
@@ -444,13 +484,14 @@ export function Cell({
           }
         : {})}
       className={`relative flex cursor-pointer select-none items-center justify-center
-        ${cageClass} ${stateBgClass} ${dimClass} ${selectedTint ? 'cell-selected' : ''}`}
+        ${cageClass} ${stateBgClass} ${selectedTint ? 'cell-selected' : ''}`}
       style={{
         aspectRatio: '1',
         containerType: 'inline-size',
         transition:
           'background-color var(--motion-fast), opacity var(--motion-fast)',
         ...cellCorner,
+        ...dimStyle,
         ...(background ? { background } : {}),
         ...(shadows.length ? { boxShadow: shadows.join(', ') } : {}),
         // No z-index: nothing a cell draws reaches outside its own box
@@ -475,7 +516,7 @@ export function Cell({
             left: 0,
             width: 'var(--border-cage-width)',
             height: 'var(--border-cage-width)',
-            background: 'var(--border-cage)',
+            background: cageLine,
           }}
         />
       )}
@@ -491,10 +532,10 @@ export function Cell({
             aria-hidden="true"
             style={{
               position: 'absolute',
-              top: sideInset(ring.sides.top, borders.top),
-              left: sideInset(ring.sides.left, borders.left),
-              right: sideInset(ring.sides.right, borders.right),
-              bottom: sideInset(ring.sides.bottom, borders.bottom),
+              top: sideInset(ring.sides.top, ring.edges.top),
+              left: sideInset(ring.sides.left, ring.edges.left),
+              right: sideInset(ring.sides.right, ring.edges.right),
+              bottom: sideInset(ring.sides.bottom, ring.edges.bottom),
               pointerEvents: 'none',
               ...ringCorner,
               boxShadow: ringShadow(ring),

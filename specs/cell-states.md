@@ -28,8 +28,12 @@ A cell carries three independent things. They combine, so a cell can be all thre
 | Selected | the player's cursor is here | `.cell-selected`, a darker tint of the cell's own cage |
 | Cage | everything else | `--cell-fill` from the `.cage-N` class |
 
-A dimmed cell (`opacity-30`) keeps its fill and fades. Dimming is a property of the board,
-not of the cell: during a stepped hint every cell the step does not name is dimmed.
+A dimmed cell keeps its fill and fades to `--dim-opacity`, lines and all. Dimming is a
+property of the board, not of the cell: during a stepped hint every cell the step does not
+name is dimmed. **A cell the step does name draws its own grid lines at `--dim-opacity`
+too.** It keeps its fill, so without that it would carry two dark sides, its own top and
+left, against two faint ones drawn by its dimmed neighbours, which is not a border anyone
+drew. The ring is what marks a named cell; the grid stays even.
 
 **Content** says what is printed. Exactly one applies, in this order:
 
@@ -98,6 +102,14 @@ but the rectangles disagree at a corner by the line's width, which shows as a st
 blob at every bend. A path has neither problem: each segment takes its own offset, and the
 corner is wherever the two offset segments happen to cross.
 
+**Rule: a straight run of the outline keeps one offset, the largest any of its segments
+needs.** A run can pass two weights of line: a cage boundary beside one cell of it and a
+within-cage line beside the next. Giving each cell its own offset clears both by 1px and
+steps the band by the difference, which reads as a broken line. One offset per run makes
+the band straight, 1px clear of the heaviest line it passes and no closer anywhere. This
+holds for a region's cells too, which keep a full ring each: the collinear bands down one
+side of a region are one run.
+
 **Rule: the grid is never broken.** Every cage line, inner line and frame segment is drawn
 in full, whatever rings sit beside it. A ring never replaces, covers or shortens one. The
 cage structure is the puzzle; a hint is an overlay on it, and an overlay that erases the
@@ -115,7 +127,7 @@ inside it. This is the only boundary anywhere that has no line.
 ### Implementation
 
 Every ring is drawn per cell, by `Cell.tsx`, as four insets of one box: `ringInset` gives
-each side its own offset by the gap rule above, and a side shared with a cell in the same
+each side its offset from the line its run passes (`runEdge` in `Board`), and a side shared with a cell in the same
 set is not drawn and its box reaches the boundary, so the two cells' bands overlap there
 and the outline runs on. The box's corners are the vertices an offset path would have.
 
@@ -242,6 +254,16 @@ Every one is two layers fighting over the same few pixels at a cell boundary.
     left. Measuring from the line instead, and drawing the outline as a path, settles 8
     and 11 together. That is the rule in section 2.
 
+Found by Jonas in play on 2026-12-04, against the first build of this spec:
+
+12. **A run of the outline stepped.** Each cell cleared its own line by 1px, so where a
+    cage boundary gave way to a within-cage line down the side of a set, the band moved
+    1px sideways. The same showed down the side of a region, whose cells ring themselves.
+    One offset per run is the rule in section 2.
+13. **A named cell kept two dark sides during a step.** Dimming fades a cell whole, lines
+    included, but a named cell is not dimmed, so its own top and left stayed at full
+    strength against its neighbours' faint ones. It now draws them at `--dim-opacity`.
+
 ---
 
 ## 7. Success criteria
@@ -273,6 +295,10 @@ Each is checkable on a rendered board, and each is a thing that has actually gon
    gap; the background is.
 10. **Both modes.** 1 to 9 hold in light and dark mode, and on all five cages.
 11. **Every state drawn.** Each state in section 5 renders, and matches the visual spec.
+12. **Runs are straight.** A straight run of any outline keeps one offset the whole way,
+    and no part of it is closer than `--ring-gap` to a line.
+13. **The grid reads evenly during a step.** No cell shows a line heavier than its
+    neighbours' because the step names it.
 
 Checked at 2x device pixels, because several of these are invisible at 1x.
 

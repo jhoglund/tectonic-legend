@@ -208,7 +208,11 @@ Queued 2026-05-17. Concrete improvement tasks — not yet scheduled into a phase
   eleven defects, five of them found while writing the spec: rings swallowing the grid,
   notched inner bends, a 1px line cutting the frame, a dark ring fusing with the cage
   line, and an uneven gap. Checked against the spec's eleven criteria on a rendered
-  board at 2x device pixels.
+  board at 2x device pixels. Jonas found two more in play the same day, both now in the
+  spec as defects 12 and 13: a run of the outline stepped 1px where a cage boundary gave
+  way to a within-cage line, and a cell a step named kept two dark grid lines against its
+  dimmed neighbours' faint ones. A run now keeps one offset, and a named cell draws its
+  own lines at `--dim-opacity`.
 
 ---
 
