@@ -64,6 +64,13 @@ const HIGHLIGHT_Z: Record<string, number> = {
   conclusion: 8,
 };
 
+/** Every ring is the same thickness. It has to be: a ring reaches into
+ *  its neighbour by its own width to land on the grid line there, so two
+ *  ringed cells that touch overlap by that much. Two different widths
+ *  and the thicker one's reach outruns the thinner one's, leaving a
+ *  hairline of the wrong colour inside the thinner ring. */
+const RING_WIDTH = 3;
+
 const ALL_SIDES: HighlightSides = {
   top: true,
   right: true,
@@ -288,7 +295,7 @@ export function Cell({
   // brand colour is a fallback for the rare selected-while-hinted, where
   // the amber state fill means the cell carries no `--cell-sel-ring`.
   const rc = 'var(--cell-sel-ring, var(--brand-600))';
-  const selectionRing = ringLayer(rc, 2, ALL_SIDES, borders);
+  const selectionRing = ringLayer(rc, RING_WIDTH, ALL_SIDES, borders);
 
   // A notes hint rings its target cell (ADR-0015) — conclusion green
   // when the answer is settled, assumption amber for a bare candidate
@@ -300,7 +307,7 @@ export function Cell({
   const hrc = hintSettled
     ? HIGHLIGHT_COLOR.conclusion
     : HIGHLIGHT_COLOR.assumption;
-  const hintRing = ringLayer(hrc, 3, ALL_SIDES, borders);
+  const hintRing = ringLayer(hrc, RING_WIDTH, ALL_SIDES, borders);
 
   // A hint step's highlight ring (ADR-0023). It owns the cell outright
   // and replaces the hint ring, which is what used to bury the target
@@ -308,11 +315,11 @@ export function Cell({
   // same highlight are skipped, so a set of cells reads as one shape.
   const hlc = cellHighlight ? HIGHLIGHT_COLOR[cellHighlight] : null;
   const hs = highlightSides ?? ALL_SIDES;
-  const highlightRing = hlc ? ringLayer(hlc, 3, hs, borders) : null;
+  const highlightRing = hlc ? ringLayer(hlc, RING_WIDTH, hs, borders) : null;
 
   // A constrained region's evidence ring (ADR-0016) — the Forced move's
   // dominating cage, in `--cell-deduction` blue.
-  const regionRing = ringLayer('var(--cell-deduction)', 3, ALL_SIDES, borders);
+  const regionRing = ringLayer('var(--cell-deduction)', RING_WIDTH, ALL_SIDES, borders);
 
   // A board-corner cell rounds that corner, so its frame box-shadow
   // (and the selection ring) follow the board's radius.

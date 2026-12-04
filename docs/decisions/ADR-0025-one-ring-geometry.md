@@ -27,8 +27,14 @@ outside the cell.
 ## Decision
 
 **One helper, `ringLayer(color, width, sides, borders)`, draws all four rings.** They
-differ in colour, in width (2px for the selection, 3px for the rest) and in which sides
-they draw. Nothing else.
+differ in colour and in which sides they draw. Nothing else: the width is one constant,
+`RING_WIDTH`, for all of them.
+
+**They have to share a width.** A ring reaches into its neighbour by its own width to
+land on the grid line there, so two ringed cells that touch overlap by that much. The
+selection ring was 2px against the others' 3px, so where a hinted cell sat above a
+selected one the amber reach outran the blue and left a 1px hairline of amber inside the
+blue ring. The selection ring is now 3px like the rest.
 
 Each side is an inset of the layer's own box, and the box is stretched `width` past the
 cell on an interior right or bottom edge. The reach into the neighbour is the box, not a
@@ -54,8 +60,10 @@ the cell a step is about keeps its ring where two highlighted cells touch.
   highlight skips an edge it shares with a cell in the same highlight, and that is now the
   only reason any side is skipped.
 - **Two rings of different roles meeting still draw two lines.** Two claims, two colours.
-- **The widths stay different.** 2px for selection against 3px for the rest is what tells
-  "you are here" from "look at this", so the helper takes a width rather than fixing one.
+- **The selection ring is heavier than it was.** 2px against 3px used to tell "you are
+  here" from "look at this". Colour carries that distinction now: the selection takes a
+  darker tint of the cell's own cage, the others take a chain token. The helper still
+  takes a width, so a future ring can differ, but it then has to answer for the hairline.
 
 ## Alternatives considered
 
