@@ -1,11 +1,11 @@
 # ADR-0023: A hint step names its cells, and the board dims to them
 
 **Date:** 2026-12-02
-**Status:** Accepted, extends [ADR-0015](ADR-0015-candidate-notes-in-the-hint-cell.md) and [ADR-0016](ADR-0016-value-set-chip-for-constrained-regions.md)
+**Status:** Accepted, extends [ADR-0015](ADR-0015-notes-as-hint-visual-language.md) and [ADR-0016](ADR-0016-value-set-chip-for-constrained-regions.md)
 
 ## Context
 
-A stepped pair-elimination hint ([ADR-0015](ADR-0015-candidate-notes-in-the-hint-cell.md))
+A stepped pair-elimination hint ([ADR-0015](ADR-0015-notes-as-hint-visual-language.md))
 crosses candidates off the target cell one step at a time and prints a sentence for each
 step. The sentence names cells; the board does not point at them. The player reads "Cells
 C2, C3 and D3 see each other" and then has to find three coordinates on a 64-cell grid by
@@ -92,6 +92,31 @@ nothing about its neighbours and nothing about the layers above it.
   `candidates`, taken from the live candidate sets at the moment the strike is made, and
   any cell a step names can draw a candidate grid. A ghost value wins over the grid, so a
   cell a trial is standing on shows the assumed value instead.
+
+## Amended 2026-12-03: the overhang is a box, and roles stack
+
+Second play found two more drawing faults, both from the same habit of drawing an edge
+as an outset box-shadow.
+
+- **A ring's overhang was painted over by the neighbour it hangs on.** Every highlighted
+  cell was raised to the same z-index, so the later cell in the row won. On the board
+  that prompted this, D4's green right edge vanished under E4's amber, burying the one
+  cell the step is about. Roles now stack: `conclusion` above `contradiction` above
+  `deduction` above `assumption`. The struck cell is the point of every step, so it sits
+  highest and its ring closes.
+- **The bottom-right corner was a notch.** An outset box-shadow is a copy of the box
+  shifted whole, so the right one covered the full height and the bottom one the full
+  width, and neither covered the 3px square diagonally outside the cell. The grid line
+  behind showed through at the corner of every ring. The ring layer now carries its own
+  overhang: the span is stretched 3px past the cell on an interior right or bottom edge
+  and draws all four sides as insets of that one box, so the corners meet.
+
+The selection, hint and region rings still use the outset geometry and still notch at the
+corner. Left alone deliberately: they ring one cell at a time, where the fault is far less
+visible, and changing them is not what this ADR is about.
+
+Both amendments are superseded by [ADR-0025](ADR-0025-one-ring-geometry.md), which gives
+all four rings one geometry and one stacking order instead of patching them one at a time.
 
 ## Alternatives considered
 

@@ -405,7 +405,15 @@ export function SolvingScreen({
   ]);
 
   const timeStr = `${Math.floor(elapsed / 60)}:${String(elapsed % 60).padStart(2, '0')}`;
-  const title = `${DIFFICULTY_LABEL[initialDifficulty]} · ${initialGridSize === '5x5' ? '5×5' : '8×8'}`;
+  // The puzzle in play, not the one this screen was mounted for. A share
+  // link replaces both while the screen stays up, so reading the props
+  // here made an 8×8 Expert board announce itself as the daily 5×5 it
+  // was opened from, and filed its result under that grade. The props
+  // are the fallback only while the first puzzle is still generating,
+  // before `useGame` holds anything (I13).
+  const shownDifficulty = gameState ? difficulty : initialDifficulty;
+  const shownGridSize = gameState ? gridSize : initialGridSize;
+  const title = `${DIFFICULTY_LABEL[shownDifficulty]} · ${shownGridSize === '5x5' ? '5×5' : '8×8'}`;
 
   const navIconBtn: React.CSSProperties = {
     width: 40,
@@ -452,8 +460,8 @@ export function SolvingScreen({
         <SolvedScreen
           gameState={gameState}
           elapsedSeconds={elapsed}
-          difficulty={initialDifficulty}
-          gridSize={initialGridSize}
+          difficulty={shownDifficulty}
+          gridSize={shownGridSize}
           techniquesUsed={techniquesUsed}
           selfAppliedMoves={selfAppliedMoves}
           errorsValidated={getErrorsValidated()}

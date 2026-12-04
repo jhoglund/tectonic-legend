@@ -3,7 +3,7 @@
 > Single tracker for in-progress, planned, and intent-only work. Solo project — kept lightweight.
 > Decisions live in [`decisions/`](decisions/). Open questions are at the bottom.
 
-**Last updated:** 2026-12-02
+**Last updated:** 2026-12-03
 
 ---
 
@@ -188,6 +188,16 @@ Queued 2026-05-17. Concrete improvement tasks — not yet scheduled into a phase
   the live accessibility tree: grid to row to gridcell with correct labels, Tab in and
   out is one stop, arrows move focus and selection together, and nothing steals focus on
   mount.
+- **I13. ✅ Solving-screen header keeps the launch label.** Found and fixed 2026-12-03.
+  A share link replaced the board but not the title: an 8×8 Expert grid loaded from a
+  hash still read "Medium · 5×5", the daily puzzle it was opened from. `SolvingScreen`
+  read `initialDifficulty` / `initialGridSize`, the props it was mounted with, while
+  `useGame` already returned the live `difficulty` and `gridSize`. It now reads those,
+  falling back to the props only while the first puzzle is still generating. Not only
+  cosmetic: the same two props reached `SolvedScreen`, so finishing a shared puzzle
+  filed its time, its personal-best comparison and its analytics under the wrong grade
+  and size. Verified both ways: a share link reports Expert · 8×8 over 64 cells, the
+  daily still reports Medium · 5×5 over 25.
 
 ---
 
