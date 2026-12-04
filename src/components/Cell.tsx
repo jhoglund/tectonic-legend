@@ -25,6 +25,10 @@ interface CellProps {
    *  cell, with the neighbours' insets the legs have to meet. Empty for
    *  a single cell, and for a cell on a straight run (see `bendLegs`). */
   highlightBends: RingBend[];
+  /** This cell's top-left point is inside a highlight set, so the set
+   *  carries no lines through it and the cage patch is left out. True
+   *  only when the cells above, left and up-left share the highlight. */
+  cornerInSet: boolean;
   /** The line each side of this cell's region ring steps over, one per
    *  straight run of the region's edge (`runEdge` in Board). */
   regionEdges: RingEdges | null;
@@ -323,6 +327,7 @@ export function Cell({
   highlightEdges,
   regionEdges,
   highlightBends,
+  cornerInSet,
   inStep,
   ghostValue,
   notes,
@@ -505,9 +510,11 @@ export function Cell({
       {/* Cage-corner patch: closes a cage L whose corner falls in this
           cell but is reached by neither of its own edges. Drawn even
           when the cell is ringed, since no ring covers a grid line any
-          more; skipped only where the corner is inside a highlight set,
-          which carries no lines at all. */}
-      {setSides.top && setSides.left && borders.cornerTL && (
+          more; skipped only where the corner itself is inside a
+          highlight set, which carries no lines at all. A shared top or
+          left alone is not enough: the cage can still turn its L at a
+          point the set only touches. */}
+      {!cornerInSet && borders.cornerTL && (
         <span
           aria-hidden="true"
           style={{

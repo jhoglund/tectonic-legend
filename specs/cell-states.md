@@ -275,6 +275,12 @@ Found by Jonas in play on 2026-12-04, against the first build of this spec:
     composites to: `(175,185,200)` against `(208,208,208)` for the same cage line, so the
     line changed colour where it passed a named cell. 14 and 15 are why the dim colours
     are mixed and opaque, not faded.
+16. **A cage corner at the edge of a set was left open.** The patch that closes a cage L
+    turning inside a cell was skipped whenever the cell shared its top or left with a
+    highlight set. Sharing a side is not enough: the cage can turn at a point the set only
+    touches. Along the left of a set, the cage corner read as a pale 1px inner line where
+    the 2px cage line should have met it. The patch is now skipped only when the corner
+    itself is interior to the set, with the cells above, left and up-left all in it.
 
 ---
 

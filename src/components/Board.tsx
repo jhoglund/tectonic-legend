@@ -404,6 +404,17 @@ export function Board({
           const regionEdges: RingEdges | null = inRegion(r, c)
             ? runEdges(r, c, () => inRegion, layout)
             : null;
+          // The cage patch at this cell's top-left point is only
+          // redundant when that point sits inside the set, with all
+          // three of up, left and up-left in the same highlight. A cell
+          // whose top is shared but whose up-left is not still has a
+          // cage corner to close.
+          const cornerInSet = Boolean(
+            overlay?.highlight &&
+              sameHl(r - 1, c) &&
+              sameHl(r, c - 1) &&
+              sameHl(r - 1, c - 1),
+          );
           const highlightBends: RingBend[] = [];
           if (overlay?.highlight) {
             const turns = [
@@ -470,6 +481,7 @@ export function Board({
               highlightEdges={highlightEdges}
               regionEdges={regionEdges}
               highlightBends={highlightBends}
+              cornerInSet={cornerInSet}
               inStep={cellOverlays !== null}
               isRegionCell={regionCells?.ring.has(key) ?? false}
               regionSet={regionCells?.chip.get(key) ?? null}
