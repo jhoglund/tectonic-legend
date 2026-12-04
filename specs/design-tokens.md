@@ -88,9 +88,10 @@ geometry and the success criteria.
 |-------|-------|-------|
 | `ring-width` | `3px` | Every ring on the board |
 | `ring-gap` | `1px` | Line to ring, measured from the grid line and not from the cell, so the gap reads the same on all four sides and a dark ring never fuses with the cage line |
-| `dim-opacity` | `0.3` | A cell the current hint step does not name. A cell it does name keeps its fill and draws its own lines at this strength instead, so the grid reads evenly (ADR-0023, ADR-0026) |
-| `border-cage-dim` | derived | `border-cage` at `dim-opacity` |
-| `cell-inner-dim` | derived | `cage-N-inner` at `dim-opacity`. Set by the `.cage-N` class, not at `:root`: a custom property's `var()`s resolve where it is declared, so one at `:root` would look for `--cell-inner` there and find nothing |
+| `dim-opacity` | `0.3` | A cell the current hint step does not name (ADR-0023). Its line ends up as the ink at this strength over `surface`, whatever its own fill |
+| `dim-mix` | derived | `dim-opacity` as a percentage, for `color-mix` |
+| `border-cage-dim` | derived | `border-cage` mixed `dim-mix` with `surface`: the colour a dimmed cage line comes out as. **Mixed, not faded.** A cell the step names keeps its fill, so fading the ink over it would land darker than its neighbours' lines and double where two lines meet at a corner |
+| `cell-inner-dim` | derived | The same for `cage-N-inner`. Set by the `.cage-N` class, not at `:root`: a custom property's `var()`s resolve where it is declared, so one at `:root` would look for `--cell-inner` there and find nothing |
 | `cell-content-inset` | derived | `border-cage-width + ring-gap + ring-width + 2px` (8px). The content box of every cell, ringed or not, so a hint appearing cannot shift a digit. |
 
 `Board` halves the three line and ring widths in `compact` mode (board thumbnails), which

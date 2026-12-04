@@ -30,10 +30,14 @@ A cell carries three independent things. They combine, so a cell can be all thre
 
 A dimmed cell keeps its fill and fades to `--dim-opacity`, lines and all. Dimming is a
 property of the board, not of the cell: during a stepped hint every cell the step does not
-name is dimmed. **A cell the step does name draws its own grid lines at `--dim-opacity`
-too.** It keeps its fill, so without that it would carry two dark sides, its own top and
-left, against two faint ones drawn by its dimmed neighbours, which is not a border anyone
-drew. The ring is what marks a named cell; the grid stays even.
+name is dimmed. **A cell the step does name paints its own grid lines in the colour a
+dimmed line comes out as**, `--border-cage-dim` and `--cell-inner-dim`: the ink mixed with
+the board's background, not faded over the cell's own fill. Without that the named cell
+carries two dark sides, its own top and left, against two faint ones drawn by its dimmed
+neighbours, which is not a border anyone drew. Mixed rather than faded, because a named
+cell keeps its fill: faded ink over a full-strength fill lands darker than the same ink
+over the page, and two faded lines meeting at a corner stack into a dark square. The ring
+is what marks a named cell; the grid stays even.
 
 **Content** says what is printed. Exactly one applies, in this order:
 
@@ -262,7 +266,15 @@ Found by Jonas in play on 2026-12-04, against the first build of this spec:
     One offset per run is the rule in section 2.
 13. **A named cell kept two dark sides during a step.** Dimming fades a cell whole, lines
     included, but a named cell is not dimmed, so its own top and left stayed at full
-    strength against its neighbours' faint ones. It now draws them at `--dim-opacity`.
+    strength against its neighbours' faint ones.
+14. **Fading those lines by alpha doubled them at the corner.** Two 30% shadows meeting in
+    a cell's top-left corner composite to 51% and leave a dark square there. Measured on a
+    hint cell: left line `(175,185,200)`, top line `(195,208,230)`, corner `(170,179,194)`.
+15. **And left them darker than the lines beside them.** 30% ink over a named cell's
+    full-strength fill is not 30% ink over the page, which is what a dimmed cell's line
+    composites to: `(175,185,200)` against `(208,208,208)` for the same cage line, so the
+    line changed colour where it passed a named cell. 14 and 15 are why the dim colours
+    are mixed and opaque, not faded.
 
 ---
 
@@ -297,8 +309,11 @@ Each is checkable on a rendered board, and each is a thing that has actually gon
 11. **Every state drawn.** Each state in section 5 renders, and matches the visual spec.
 12. **Runs are straight.** A straight run of any outline keeps one offset the whole way,
     and no part of it is closer than `--ring-gap` to a line.
-13. **The grid reads evenly during a step.** No cell shows a line heavier than its
-    neighbours' because the step names it.
+13. **The grid reads evenly during a step.** No cell shows a line heavier, darker or
+    differently tinted than its neighbours' because the step names it, and no corner
+    darkens where two lines meet. Checkable without eyes: a named cell's line colour
+    equals the ink mixed `--dim-mix` with `--surface`, which is what a dimmed cell's line
+    composites to.
 
 Checked at 2x device pixels, because several of these are invisible at 1x.
 

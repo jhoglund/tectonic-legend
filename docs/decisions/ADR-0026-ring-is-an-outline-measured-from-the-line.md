@@ -33,9 +33,12 @@ exception is a boundary between two cells of the same highlight set, which carri
 line: the set is one region and one claim while the step lasts.
 
 **A straight run of the outline keeps one offset**, the largest any of its segments needs,
-so a band cannot step where the line beside it changes weight. **A cell a step names draws
-its own grid lines at `--dim-opacity`**, like its dimmed neighbours, so naming a cell
-cannot leave it with two dark sides and two faint ones.
+so a band cannot step where the line beside it changes weight. **A cell a step names paints its own
+grid lines in the colour a dimmed line comes out as**, so naming a cell cannot leave it
+with two dark sides and two faint ones. That colour is mixed with the board's background
+and opaque, not the ink faded over the cell's own fill: a named cell keeps its fill, so
+faded ink lands darker there than on its dimmed neighbours, and two faded lines meeting at
+a corner stack into a dark square.
 
 `--ring-width` is 3px and `--ring-gap` 1px for every ring, so rings are told apart by
 colour. Content sits in one box, `--cell-content-inset` (8px) from the cell's edge,

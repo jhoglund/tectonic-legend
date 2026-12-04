@@ -212,7 +212,10 @@ Queued 2026-05-17. Concrete improvement tasks — not yet scheduled into a phase
   spec as defects 12 and 13: a run of the outline stepped 1px where a cage boundary gave
   way to a within-cage line, and a cell a step named kept two dark grid lines against its
   dimmed neighbours' faint ones. A run now keeps one offset, and a named cell draws its
-  own lines at `--dim-opacity`.
+  own lines at the colour a dimmed line comes out as. That dim colour is mixed with the
+  board background and opaque (defects 14 and 15): fading the ink over a named cell's own
+  fill left its lines darker than its neighbours' and stacked a dark square into every
+  corner where two of them met.
 
 ---
 

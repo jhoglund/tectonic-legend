@@ -82,12 +82,16 @@
      dark ring never fuses with the cage line into one thick border. */
   --ring-width: 3px;                    /* every ring, told apart by colour */
   --ring-gap: 1px;                      /* line to ring, on every segment */
-  /* A cell the current hint step does not name fades to this (ADR-0023).
-     A cell it does name keeps its fill, but draws its own grid lines at
-     the same strength, so the grid reads evenly across the board
-     instead of leaving two dark sides on every named cell. */
+  /* A cell the current hint step does not name fades to this (ADR-0023),
+     lines and all: its line ends up as the ink at --dim-opacity over
+     whatever is behind the board. A cell the step does name keeps its
+     fill, so it cannot fade its lines the same way. It paints that same
+     result instead, as an opaque colour: mixed, not faded, or the ink
+     would land over a full-strength fill and come out darker than its
+     neighbours' and double where two lines meet at a corner. */
   --dim-opacity: 0.3;
-  --border-cage-dim: oklch(from var(--border-cage) l c h / var(--dim-opacity));
+  --dim-mix: calc(var(--dim-opacity) * 100%);
+  --border-cage-dim: color-mix(in srgb, var(--border-cage) var(--dim-mix), var(--surface));
   /* --cell-inner-dim is per cage, with --cell-inner: a custom property's
      var()s resolve where it is declared, so one defined here would look
      for --cell-inner on :root and find nothing. */
@@ -263,11 +267,11 @@
 /* Cage fill classes — applied per board cell by colour index.
    Each sets the per-cell fill + inner-border custom properties
    the Cell component reads. */
-.cage-1 { --cell-fill: var(--cage-1); --cell-inner: var(--cage-1-inner); --cell-inner-dim: oklch(from var(--cage-1-inner) l c h / var(--dim-opacity)); --cell-player: var(--cage-1-player); --cell-note: var(--cage-1-note); }
-.cage-2 { --cell-fill: var(--cage-2); --cell-inner: var(--cage-2-inner); --cell-inner-dim: oklch(from var(--cage-2-inner) l c h / var(--dim-opacity)); --cell-player: var(--cage-2-player); --cell-note: var(--cage-2-note); }
-.cage-3 { --cell-fill: var(--cage-3); --cell-inner: var(--cage-3-inner); --cell-inner-dim: oklch(from var(--cage-3-inner) l c h / var(--dim-opacity)); --cell-player: var(--cage-3-player); --cell-note: var(--cage-3-note); }
-.cage-4 { --cell-fill: var(--cage-4); --cell-inner: var(--cage-4-inner); --cell-inner-dim: oklch(from var(--cage-4-inner) l c h / var(--dim-opacity)); --cell-player: var(--cage-4-player); --cell-note: var(--cage-4-note); }
-.cage-5 { --cell-fill: var(--cage-5); --cell-inner: var(--cage-5-inner); --cell-inner-dim: oklch(from var(--cage-5-inner) l c h / var(--dim-opacity)); --cell-player: var(--cage-5-player); --cell-note: var(--cage-5-note); }
+.cage-1 { --cell-fill: var(--cage-1); --cell-inner: var(--cage-1-inner); --cell-inner-dim: color-mix(in srgb, var(--cage-1-inner) var(--dim-mix), var(--surface)); --cell-player: var(--cage-1-player); --cell-note: var(--cage-1-note); }
+.cage-2 { --cell-fill: var(--cage-2); --cell-inner: var(--cage-2-inner); --cell-inner-dim: color-mix(in srgb, var(--cage-2-inner) var(--dim-mix), var(--surface)); --cell-player: var(--cage-2-player); --cell-note: var(--cage-2-note); }
+.cage-3 { --cell-fill: var(--cage-3); --cell-inner: var(--cage-3-inner); --cell-inner-dim: color-mix(in srgb, var(--cage-3-inner) var(--dim-mix), var(--surface)); --cell-player: var(--cage-3-player); --cell-note: var(--cage-3-note); }
+.cage-4 { --cell-fill: var(--cage-4); --cell-inner: var(--cage-4-inner); --cell-inner-dim: color-mix(in srgb, var(--cage-4-inner) var(--dim-mix), var(--surface)); --cell-player: var(--cage-4-player); --cell-note: var(--cage-4-note); }
+.cage-5 { --cell-fill: var(--cage-5); --cell-inner: var(--cage-5-inner); --cell-inner-dim: color-mix(in srgb, var(--cage-5-inner) var(--dim-mix), var(--surface)); --cell-player: var(--cage-5-player); --cell-note: var(--cage-5-note); }
 
 /* Selected cell — a darker tint of its own cage colour (the "Soft tint",
    graduated from prototypes/2026-05-17-selected-cell-tint). The cell
