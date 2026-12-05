@@ -471,6 +471,17 @@ input:focus-visible {
   outline-offset: 2px;
 }
 
+/* A board cell draws no browser focus ring. The roving tabindex keeps
+   DOM focus on the selected cell, so the ring would sit on the cell
+   the tint already marks: pressing an arrow turned the cursor into a
+   white-and-orange box drawn by the browser, over the top of the
+   board's own colours and in whatever accent colour the machine is
+   set to. The selection tint is the focus indicator, and it follows
+   the arrows because focus and selection are the same cell. */
+[role='gridcell']:focus-visible {
+  outline: none;
+}
+
 .status-safe-area {
   height: env(safe-area-inset-top, 0px);
   background: transparent;

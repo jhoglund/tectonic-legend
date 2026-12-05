@@ -483,6 +483,7 @@ export function Board({
               highlightBends={highlightBends}
               cornerInSet={cornerInSet}
               inStep={cellOverlays !== null}
+              hintOpen={hint !== null}
               isRegionCell={regionCells?.ring.has(key) ?? false}
               regionSet={regionCells?.chip.get(key) ?? null}
               groupSize={groupSize}

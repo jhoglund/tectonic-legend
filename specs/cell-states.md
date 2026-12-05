@@ -58,7 +58,7 @@ rule the current code breaks, and section 2 is about it.
 | Highlight | the role's chain token | this cell's part in the current hint step |
 | Hint | `--cell-conclusion` settled, `--cell-assumption` open | this cell is the hint's subject |
 | Region | `--cell-deduction` | this cell belongs to the hint's constrained region |
-| Selection | `--cell-sel-ring`, a stronger tint of the cell's own cage (darker in light mode, lighter in dark) | the player's cursor is here |
+| Selection | `--cell-sel-ring`, a stronger tint of the cell's own cage (darker in light mode, lighter in dark) | the player's cursor is here, **and a hint is open** |
 
 ### Precedence
 
@@ -72,6 +72,20 @@ others are not drawn:
 
 The cell never draws two. A selected cell that is also the hint's subject shows the hint
 ring, because the hint is the louder thing and the fill already says where the cursor is.
+
+**The selection ring is drawn only while a hint is open.** On a plain board the tint is
+the only mark on the grid, so it carries the cursor by itself and a ring around it is one
+line too many: the player sees a cell boxed off for no reason the board explains. Once a
+hint is open the board has other rings to tell apart, and the cursor needs one of its own
+so it is read as a mark rather than as a shade of the cage. The tint stays either way.
+
+**A cell draws no browser focus ring either** (`[role='gridcell']:focus-visible` is set to
+`outline: none` in `src/index.css`). The board uses a roving tabindex, so DOM focus always
+sits on the selected cell: an arrow key left the browser drawing its own white-and-orange
+box over the cell the tint already marked, in whatever accent colour the machine happened
+to be set to. The tint is the focus indicator, and it tracks the arrows because focus and
+selection are the same cell. Anything that moves DOM focus onto a cell the tint does not
+mark would have to bring its own indicator back.
 
 ---
 
@@ -209,7 +223,8 @@ The visual spec renders each of these. They are the full set.
 **Resting:** empty inside a cage; empty on a cage boundary; clue; player value; player
 notes; board-corner cell.
 
-**Player:** selected empty; selected with a value; selected on a cage boundary; error.
+**Player:** selected empty; selected with a value; selected on a cage boundary; error. The
+three selected states are tint only, since no hint is open in them (§1).
 
 **Hint:** hint subject open (amber ring, candidate grid); hint subject settled (green ring,
 answer); region cell; region cell carrying the chip.

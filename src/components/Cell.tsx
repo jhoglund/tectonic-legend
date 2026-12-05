@@ -35,6 +35,12 @@ interface CellProps {
   /** A hint step owns the board: cells it does not name are dimmed, and
    *  a cell it names dims its own grid lines to match (ADR-0023). */
   inStep: boolean;
+  /** A hint is open on the board. The selection ring is drawn only
+   *  then: with a hint on screen the board carries other rings to be
+   *  told apart, so the cursor needs one too. On a plain board the
+   *  tint is the only mark there is, so it says where the cursor is
+   *  on its own (specs/cell-states.md §1). */
+  hintOpen: boolean;
   ghostValue: number;
   notes: Set<number>;
   /** A deductive hint's candidate-note reasoning, drawn in this cell
@@ -329,6 +335,7 @@ export function Cell({
   highlightBends,
   cornerInSet,
   inStep,
+  hintOpen,
   ghostValue,
   notes,
   hintNotes,
@@ -422,6 +429,12 @@ export function Cell({
   // used to bury a target cell's green under a step's amber. The brand
   // colour is a fallback for the rare selected-while-hinted cell, where
   // the amber state fill means there is no `--cell-sel-ring`.
+  //
+  // The selection ring is drawn only while a hint is open. On a plain
+  // board the tint is the only mark on the grid, so it carries the
+  // cursor by itself and a ring around it is one line too many. Once a
+  // hint puts other rings on the board the cursor needs one of its own
+  // to be read as a mark rather than as a shade of the cage.
   const cellEdges: RingEdges = {
     top: borders.top,
     right: borders.right,
@@ -451,7 +464,7 @@ export function Cell({
             edges: regionEdges ?? cellEdges,
             bends: [],
           }
-        : isSelected
+        : isSelected && hintOpen
           ? {
               color: 'var(--cell-sel-ring, var(--brand-600))',
               sides: ALL_SIDES,
