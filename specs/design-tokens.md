@@ -77,25 +77,34 @@ A cell's cage fill supersedes `surface-cell` on the board. `surface-cell` remain
 
 The board container paints the outer frame; each cell paints only its top + left edge, so every internal line is drawn exactly once at the intended width.
 
-### Rings
+### Fills that say what a cell is
 
-A ring is the outline of a cell or of a set of cells: the selection, a notes hint, a
-constrained region, a hint step's highlight. One width and one gap for all of them, so
-they are told apart by colour alone. See [`cell-states.md`](cell-states.md) for the
-geometry and the success criteria.
+The board carries no rings. The selection, a notes hint, a constrained region and a hint
+step's highlight each say what they are with the cell's **fill**, and exactly one of them
+owns it at a time. See [`cell-states.md`](cell-states.md) for the precedence and the
+success criteria.
 
 | Token | Value | Usage |
 |-------|-------|-------|
-| `ring-width` | `3px` | Every ring on the board |
-| `ring-gap` | `1px` | Line to ring, measured from the grid line and not from the cell, so the gap reads the same on all four sides and a dark ring never fuses with the cage line |
+| `cell-role-mix` | `34%` | How much of a step role's colour goes into its fill |
+| `cell-<role>-fill` | derived | The four role colours (`cell-assumption`, `cell-deduction`, `cell-contradiction`, `cell-conclusion`) each mixed `cell-role-mix` into **`surface-board`**, not into the cage. Mixed into the cage, one role would wear five faces across a board and stop reading as one thing |
+| `cell-role-ink` | `oklch(22% 0 0)` / `oklch(96% 0 0)` | Value ink that clears all four role fills |
+| `cell-cursor` | `#fbd24e` / `oklch(64% 0.12 85)` | The cursor's fill, the same gold on every cage. Light mode separates by saturation (the cages are pale pastels, so luminance contrast is only 1.0-1.3:1); dark mode separates by lightness and is at least 3.1:1 from every cage |
+| `cell-cursor-ink` | `oklch(28% 0.06 80)` / `oklch(25% 0.05 85)` | Value ink on the cursor's fill |
+| `cell-cursor-mark` | `oklch(25% 0 0)` / `oklch(97% 0 0)` | Hairline round the gold dot the cursor shrinks to on a cell a step has already named |
 | `dim-opacity` | `0.3` | A cell the current hint step does not name (ADR-0023). Its line ends up as the ink at this strength over `surface`, whatever its own fill |
 | `dim-mix` | derived | `dim-opacity` as a percentage, for `color-mix` |
 | `border-cage-dim` | derived | `border-cage` mixed `dim-mix` with `surface`: the colour a dimmed cage line comes out as. **Mixed, not faded.** A cell the step names keeps its fill, so fading the ink over it would land darker than its neighbours' lines and double where two lines meet at a corner |
 | `cell-inner-dim` | derived | The same for `cage-N-inner`. Set by the `.cage-N` class, not at `:root`: a custom property's `var()`s resolve where it is declared, so one at `:root` would look for `--cell-inner` there and find nothing |
-| `cell-content-inset` | derived | `border-cage-width + ring-gap + ring-width + 2px` (8px). The content box of every cell, ringed or not, so a hint appearing cannot shift a digit. |
+| `cell-content-inset` | derived | `border-cage-width + 3px` (5px). The content box of every cell, so a hint appearing cannot shift a digit. |
 
-`Board` halves the three line and ring widths in `compact` mode (board thumbnails), which
-keeps the content inset proportional without a second token.
+While a step is open **every** grid line on the board goes to the dim ink, on named and
+unnamed cells alike, so the fills are the only thing left at full strength. A cell the
+step does not name therefore cannot fade whole, which would dim an already dim line
+twice: it mixes its fill down by `dim-mix` and fades its content instead.
+
+`Board` halves the two line widths in `compact` mode (board thumbnails) and pulls the
+content inset in with them.
 
 ### Cell value text
 
@@ -107,7 +116,14 @@ Clue values use `cell-text` (bold). Player-entered values use `cell-player` — 
 
 ### Selected cell
 
-The active cell is a **darker tint of its own cage fill** — background, ring, and value ink all derived from `--cell-fill` via OKLCH (lightness down, chroma up; in dark mode it lifts *lighter* instead, since the cages are already dark). Implemented as the `.cell-selected` / `.cell-selected-ink` rules in `src/index.css`, not fixed tokens — the treatment re-derives per cage. Graduated from `prototypes/2026-05-17-selected-cell-tint` (the "Soft tint" variant). `surface-cell-selected` / `text-cell-selected` (§2/§3) are retained but superseded for the board.
+The active cell is **gold, the same on every cage** (`cell-cursor`, with `cell-cursor-ink`
+for its value), as the `.cell-selected` / `.cell-selected-ink` rules in `src/index.css`.
+It replaced a darker tint of the cell's own cage (the "Soft tint" from
+`prototypes/2026-05-17-selected-cell-tint`) when the rings went: with no ring to carry the
+cursor, the fill is the only mark it has, and a tint that changes with the cage under it
+is too quiet to be that mark. Where a step has already taken the fill, the cursor shrinks
+to a gold dot ringed in `cell-cursor-mark`. `surface-cell-selected` / `text-cell-selected`
+(§2/§3) are retained but superseded for the board.
 
 ## 3. Color — text
 

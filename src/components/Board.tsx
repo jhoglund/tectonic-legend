@@ -6,8 +6,6 @@ import { columnLetter } from '../engine/hints';
 import { Cell } from './Cell';
 import type { CellHighlight } from './Cell';
 import { computeBorders } from './cellBorders';
-import type { CellEdge } from './cellBorders';
-import type { PuzzleLayout as Layout } from '../engine/types';
 
 /** Number of distinct cage tints in the design palette
  *  (`--cage-1`…`--cage-5`). The greedy plain-smallest coloring would
@@ -87,101 +85,6 @@ export interface CellOverlay {
    *  cell's candidates shows them (I13). Null on cells whose value or
    *  ghost already says everything. */
   candidates?: number[] | null;
-}
-
-/** Which sides of a highlighted cell draw a ring. An edge shared with
- *  a cell in the same highlight draws none, so a set of cells reads as
- *  one shape instead of each cell ringing itself (I13). */
-export interface HighlightSides {
-  top: boolean;
-  right: boolean;
-  bottom: boolean;
-  left: boolean;
-}
-
-/** A concave corner of a highlight set's outline, falling inside one
- *  cell: the set wraps round the cell diagonally outside that corner, so
- *  this cell draws neither of the two sides meeting there and has to
- *  close the turn itself. The two edges say which grid lines the
- *  neighbours' bands clear, which is where the legs have to meet them
- *  (`bendLegs` in Cell). */
-export interface RingBend {
-  corner: 'tl' | 'tr' | 'bl' | 'br';
-  /** The line the cell above / below steps over on its left or right. */
-  vertical: CellEdge;
-  /** The line the cell beside steps over on its top or bottom. */
-  horizontal: CellEdge;
-}
-
-export type RingSide = 'top' | 'right' | 'bottom' | 'left';
-
-/** The line each side of a ring steps over, which fixes its inset. */
-export type RingEdges = Record<RingSide, CellEdge>;
-
-/** Outward direction of each side. */
-export const OUTWARD: Record<RingSide, [number, number]> = {
-  top: [-1, 0],
-  right: [0, 1],
-  bottom: [1, 0],
-  left: [0, -1],
-};
-
-function widest(a: CellEdge, b: CellEdge): CellEdge {
-  if (a === 'cage' || b === 'cage') return 'cage';
-  if (a === 'inner' || b === 'inner') return 'inner';
-  return 'none';
-}
-
-/**
- * The widest line one straight run of a set's outline passes.
- *
- * A run can meet lines of two weights: a cage boundary beside one cell
- * of it and a within-cage line beside the next. Giving each cell its own
- * inset would clear both by 1px and step the band by the difference,
- * which reads as a broken line. **One offset per run, the largest any of
- * its segments needs**: the band is straight, and 1px clear of the
- * heaviest line it passes (specs/cell-states.md §2).
- *
- * `continues` says which neighbour carries the same run: for a highlight
- * set, one in the set whose own side is on the outline; for a region,
- * whose cells each keep a full ring, simply one in the region, since
- * there every collinear band is part of the same straight line.
- */
-function runEdge(
-  row: number,
-  col: number,
-  side: RingSide,
-  continues: (r: number, c: number) => boolean,
-  layout: Layout,
-): CellEdge {
-  // The run goes along the side, at a right angle to the way it faces.
-  const [sr, sc] = side === 'left' || side === 'right' ? [1, 0] : [0, 1];
-  let edge = computeBorders(row, col, layout)[side];
-  for (const dir of [-1, 1]) {
-    let r = row + sr * dir;
-    let c = col + sc * dir;
-    while (continues(r, c)) {
-      edge = widest(edge, computeBorders(r, c, layout)[side]);
-      r += sr * dir;
-      c += sc * dir;
-    }
-  }
-  return edge;
-}
-
-/** Every side of a ring, run by run. */
-function runEdges(
-  row: number,
-  col: number,
-  continues: (side: RingSide) => (r: number, c: number) => boolean,
-  layout: Layout,
-): RingEdges {
-  return {
-    top: runEdge(row, col, 'top', continues('top'), layout),
-    right: runEdge(row, col, 'right', continues('right'), layout),
-    bottom: runEdge(row, col, 'bottom', continues('bottom'), layout),
-    left: runEdge(row, col, 'left', continues('left'), layout),
-  };
 }
 
 interface BoardProps {
@@ -266,15 +169,13 @@ export function Board({
     gridTemplateColumns: `repeat(${cols}, 1fr)`,
     borderRadius: 'var(--radius-card)',
     overflow: 'hidden',
-    // A thumbnail keeps the lines proportional. It never draws a ring,
-    // so its content only has to clear the cage line, not a ring and a
-    // gap as well: at this size the full inset would crush the digits.
+    // A thumbnail keeps the lines proportional, and pulls its content
+    // inset in with them: at this size the full inset would crush the
+    // digits.
     ...(compact
       ? {
           '--border-cage-width': '1px',
           '--border-inner-width': '0.5px',
-          '--ring-width': '1.5px',
-          '--ring-gap': '0.5px',
           '--cell-content-inset': 'calc(var(--border-cage-width) + 1px)',
           '--radius-card': '5px',
         }
@@ -282,16 +183,16 @@ export function Board({
   };
 
   // A region hint (ADR-0016) — the Forced move's dominating cage —
-  // rings its empty cells blue and draws the value-set chip on one of
+  // fills its empty cells blue and draws the value-set chip on one of
   // them: every cell for a tiny region, the cell nearest the hint's
   // target for a larger one. Suppressed while a contradiction-chain
   // overlay owns the board.
   const regionCells = useMemo(() => {
-    if (cellOverlays || !hint?.regions) return null;
-    const ring = new Set<string>();
+    const cells = new Set<string>();
     const chip = new Map<string, number[]>();
+    if (cellOverlays || !hint?.regions) return null;
     for (const region of hint.regions) {
-      for (const { row, col } of region.cells) ring.add(posKey(row, col));
+      for (const { row, col } of region.cells) cells.add(posKey(row, col));
       const empty = region.cells.filter(({ row, col }) => grid[row][col] === 0);
       if (empty.length === 0) continue;
       const dist = (c: { row: number; col: number }) =>
@@ -304,14 +205,13 @@ export function Board({
         chip.set(posKey(row, col), region.set);
       }
     }
-    return { ring, chip };
+    return { cells, chip };
   }, [hint, cellOverlays, grid]);
 
   // The board grows to the full content width (solving-shapes
   // graduation, variant 11): equal `1fr` tracks, square cells. The
   // outer frame is drawn by the edge cells themselves (cellBorders),
-  // not as a container border — so a selected edge cell's ring can
-  // replace it cleanly. The radius still clips the corner cells.
+  // not as a container border. The radius still clips the corner cells.
   // `role="row"` is required between a grid and its cells, but the cells must
   // stay direct children of the CSS grid to keep the single-track layout, so
   // the row wrappers use `display: contents` and add structure without a box.
@@ -363,95 +263,6 @@ export function Board({
           const key = posKey(r, c);
           const overlay = cellOverlays?.get(key) ?? null;
           const isDimmed = cellOverlays !== null && !cellOverlays.has(key);
-          // One ring around the set: an edge against a cell in the same
-          // highlight draws nothing, so two neighbours never stack two
-          // rings along a shared line (I13).
-          const sameHl = (rr: number, cc: number): boolean =>
-            rr >= 0 &&
-            cc >= 0 &&
-            rr < rows &&
-            cc < cols &&
-            (cellOverlays?.get(posKey(rr, cc))?.highlight ?? null) ===
-              overlay!.highlight;
-          const highlightSides: HighlightSides | null = overlay?.highlight
-            ? {
-                top: !sameHl(r - 1, c),
-                right: !sameHl(r, c + 1),
-                bottom: !sameHl(r + 1, c),
-                left: !sameHl(r, c - 1),
-              }
-            : null;
-          // Where the set wraps round the cell diagonally outside a
-          // corner, the outline turns inside this cell: both sides there
-          // are shared, so the cell draws neither, and the two
-          // neighbours' bands stop at its edge. It closes the turn with
-          // two legs, placed from those neighbours' own insets.
-          // A set's run carries on through a cell whose own side is on
-          // the outline too; where the set turns, the run ends.
-          const alongSet =
-            (side: RingSide) =>
-            (rr: number, ccc: number): boolean => {
-              const [or, oc] = OUTWARD[side];
-              return sameHl(rr, ccc) && !sameHl(rr + or, ccc + oc);
-            };
-          const highlightEdges: RingEdges | null = overlay?.highlight
-            ? runEdges(r, c, alongSet, layout)
-            : null;
-          // A region's cells each keep a full ring, with the grid lines
-          // between them, so a run is simply the cells of the region.
-          const inRegion = (rr: number, ccc: number): boolean =>
-            regionCells?.ring.has(posKey(rr, ccc)) ?? false;
-          const regionEdges: RingEdges | null = inRegion(r, c)
-            ? runEdges(r, c, () => inRegion, layout)
-            : null;
-          // The cage patch at this cell's top-left point is only
-          // redundant when that point sits inside the set, with all
-          // three of up, left and up-left in the same highlight. A cell
-          // whose top is shared but whose up-left is not still has a
-          // cage corner to close.
-          const cornerInSet = Boolean(
-            overlay?.highlight &&
-              sameHl(r - 1, c) &&
-              sameHl(r, c - 1) &&
-              sameHl(r - 1, c - 1),
-          );
-          const highlightBends: RingBend[] = [];
-          if (overlay?.highlight) {
-            const turns = [
-              ['tl', -1, -1],
-              ['tr', -1, 1],
-              ['bl', 1, -1],
-              ['br', 1, 1],
-            ] as const;
-            for (const [corner, dr, dc] of turns) {
-              if (
-                !sameHl(r + dr, c) ||
-                !sameHl(r, c + dc) ||
-                sameHl(r + dr, c + dc)
-              ) {
-                continue;
-              }
-              // The legs meet the neighbours' bands, so they take the
-              // neighbours' run insets, not those cells' own lines.
-              highlightBends.push({
-                corner,
-                vertical: runEdge(
-                  r + dr,
-                  c,
-                  dc < 0 ? 'left' : 'right',
-                  alongSet(dc < 0 ? 'left' : 'right'),
-                  layout,
-                ),
-                horizontal: runEdge(
-                  r,
-                  c + dc,
-                  dr < 0 ? 'top' : 'bottom',
-                  alongSet(dr < 0 ? 'top' : 'bottom'),
-                  layout,
-                ),
-              });
-            }
-          }
           // A step can put candidates in any cell it names, not just
           // the hint's own target cell (I13).
           const overlayNotes: HintNotes | null =
@@ -477,14 +288,8 @@ export function Board({
               ghostValue={overlay?.ghostValue ?? 0}
               notes={notes[r][c]}
               hintNotes={cellHintNotes ?? overlayNotes}
-              highlightSides={highlightSides}
-              highlightEdges={highlightEdges}
-              regionEdges={regionEdges}
-              highlightBends={highlightBends}
-              cornerInSet={cornerInSet}
               inStep={cellOverlays !== null}
-              hintOpen={hint !== null}
-              isRegionCell={regionCells?.ring.has(key) ?? false}
+              isRegionCell={regionCells?.cells.has(key) ?? false}
               regionSet={regionCells?.chip.get(key) ?? null}
               groupSize={groupSize}
               colorIndex={groupColors[groupId]}

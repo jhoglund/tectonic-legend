@@ -75,30 +75,47 @@
   --border-inner-target-l: 0.66;        /* inner-border lightness target (66%) */
   --border-inner-blend: 0.40;           /* 0 = invisible, 1 = full shift */
 
-  /* --- Board: rings (specs/cell-states.md) ---------------------
-     A ring is the outline of its region, laid --ring-gap inside the
-     grid line on every segment. The gap is measured from the line and
-     not from the cell, so it reads the same on all four sides and a
-     dark ring never fuses with the cage line into one thick border. */
-  --ring-width: 3px;                    /* every ring, told apart by colour */
-  --ring-gap: 1px;                      /* line to ring, on every segment */
-  /* A cell the current hint step does not name fades to this (ADR-0023),
-     lines and all: its line ends up as the ink at --dim-opacity over
-     whatever is behind the board. A cell the step does name keeps its
-     fill, so it cannot fade its lines the same way. It paints that same
-     result instead, as an opaque colour: mixed, not faded, or the ink
-     would land over a full-strength fill and come out darker than its
-     neighbours' and double where two lines meet at a corner. */
+  /* --- Board: the step's roles as fills (specs/cell-states.md) -
+     A cell the current step names takes its role's colour as its fill.
+     Flat, mixed over the board and not over the cage, so one role looks
+     the same wherever it lands: mixed into the cage instead, a single
+     role wears five different faces across a board and stops reading as
+     one thing. The cage is what is given up for that, and during a step
+     the role is the louder fact. */
+  --cell-role-mix: 34%;
+  --cell-assumption-fill:    color-mix(in oklab, var(--cell-assumption)    var(--cell-role-mix), var(--surface-board));
+  --cell-deduction-fill:     color-mix(in oklab, var(--cell-deduction)     var(--cell-role-mix), var(--surface-board));
+  --cell-contradiction-fill: color-mix(in oklab, var(--cell-contradiction) var(--cell-role-mix), var(--surface-board));
+  --cell-conclusion-fill:    color-mix(in oklab, var(--cell-conclusion)    var(--cell-role-mix), var(--surface-board));
+  /* Ink that stays legible on any of the four role fills. */
+  --cell-role-ink: oklch(22% 0 0);
+
+  /* --- Board: the cursor --------------------------------------
+     Gold, the same on every cage, so the cursor is one colour the
+     player learns once rather than five tints of whatever cage it
+     happens to land on. Where a step has already taken the fill, the
+     cursor shrinks to a gold dot, ringed in --cell-cursor-mark so it
+     still reads on the amber assumption fill: the role is the louder
+     fact and the cursor only has to be findable. */
+  --cell-cursor: #fbd24e;
+  --cell-cursor-ink: oklch(28% 0.06 80);
+  --cell-cursor-mark: oklch(25% 0 0);
+
+  /* A cell the current hint step does not name fades to this (ADR-0023).
+     Its fill is mixed down and its content faded; its grid lines are
+     left alone, because while a step is open every line on the board is
+     already drawn in the dim ink. One weight of line everywhere, so the
+     fills are the only thing at full strength and a named cell is not
+     fenced off by four darker sides. */
   --dim-opacity: 0.3;
   --dim-mix: calc(var(--dim-opacity) * 100%);
   --border-cage-dim: color-mix(in srgb, var(--border-cage) var(--dim-mix), var(--surface));
   /* --cell-inner-dim is per cage, with --cell-inner: a custom property's
      var()s resolve where it is declared, so one defined here would look
      for --cell-inner on :root and find nothing. */
-  /* Content keeps clear of the widest line, the gap and a ring, plus a
-     margin. The same box in every cell, ringed or not, so a hint
-     appearing cannot shift a digit. */
-  --cell-content-inset: calc(var(--border-cage-width) + var(--ring-gap) + var(--ring-width) + 2px);
+  /* Content keeps clear of the widest line plus a margin. The same box
+     in every cell, so a hint appearing cannot shift a digit. */
+  --cell-content-inset: calc(var(--border-cage-width) + 3px);
 
   /* Inner border = the cage fill with its lightness shifted toward
      --border-inner-target-l, hue + chroma preserved. Defined once;
@@ -224,6 +241,18 @@
     --cell-contradiction: #f87171;
     --cell-conclusion: #34d399;
 
+    /* Role fills re-resolve from the tokens above and the dark board,
+       so only the ink has to be restated. */
+    --cell-role-ink: oklch(96% 0 0);
+
+    /* Cursor — a mid gold with dark ink, not a deep gold with light
+       ink. A deep gold sat 1.7:1 from the olive and neutral cages, so
+       on those two the cursor all but vanished; this one is at least
+       3.1:1 from every cage and 4.7:1 from its own ink. */
+    --cell-cursor: oklch(64% 0.12 85);
+    --cell-cursor-ink: oklch(25% 0.05 85);
+    --cell-cursor-mark: oklch(97% 0 0);
+
     /* Value-set chip — a dark-blue tint behind the deduction ink */
     --hint-region-fill: #1e2a44;
     --hint-region-line: #38507e;
@@ -273,27 +302,16 @@
 .cage-4 { --cell-fill: var(--cage-4); --cell-inner: var(--cage-4-inner); --cell-inner-dim: color-mix(in srgb, var(--cage-4-inner) var(--dim-mix), var(--surface)); --cell-player: var(--cage-4-player); --cell-note: var(--cage-4-note); }
 .cage-5 { --cell-fill: var(--cage-5); --cell-inner: var(--cage-5-inner); --cell-inner-dim: color-mix(in srgb, var(--cage-5-inner) var(--dim-mix), var(--surface)); --cell-player: var(--cage-5-player); --cell-note: var(--cage-5-note); }
 
-/* Selected cell — a darker tint of its own cage colour (the "Soft tint",
-   graduated from prototypes/2026-05-17-selected-cell-tint). The cell
-   carries --cell-fill via its .cage-N class; --cell-sel-ring is read by
-   the ring layer in Cell.tsx; .cell-selected-ink tints the value. */
+/* Selected cell — gold, the same on every cage. It replaced a darker
+   tint of the cell's own cage (the "Soft tint" from
+   prototypes/2026-05-17-selected-cell-tint) when the rings went: with no
+   ring to carry the cursor, the fill is the only mark it has, and a tint
+   that changes with the cage under it is too quiet to be that mark. */
 .cell-selected {
-  background-color: oklch(from var(--cell-fill) calc(l - 0.13) calc(c * 1.7) h);
-  --cell-sel-ring: oklch(from var(--cell-fill) calc(l - 0.38) calc(c * 2.1) h);
+  background-color: var(--cell-cursor);
 }
 .cell-selected-ink {
-  color: oklch(from var(--cell-fill) calc(l - 0.6) calc(c * 2.4) h);
-}
-@media (prefers-color-scheme: dark) {
-  /* Dark cages are already dark — the active cell lifts lighter and
-     more saturated instead, so it still stands out. */
-  .cell-selected {
-    background-color: oklch(from var(--cell-fill) calc(l + 0.15) calc(c * 1.6) h);
-    --cell-sel-ring: oklch(from var(--cell-fill) calc(l + 0.3) calc(c * 1.8) h);
-  }
-  .cell-selected-ink {
-    color: oklch(from var(--cell-fill) calc(l + 0.52) calc(c * 1.5) h);
-  }
+  color: var(--cell-cursor-ink);
 }
 
 /* Solving-screen controls — graduated from the 2026-05-17 solving-shapes
@@ -390,8 +408,8 @@
 
 /* State-change motion — graduated from the 2026-05-17 state-animations
    prototype. A player-entered value grows into place as its colour
-   settles in; the active-cell ring fades in. Both are consumed by
-   Cell.tsx. Durations are the categorical motion tokens. */
+   settles in. Consumed by Cell.tsx; durations are the categorical
+   motion tokens. */
 @keyframes cell-value-enter {
   from {
     transform: scale(0.7);
@@ -401,15 +419,6 @@
     transform: scale(1);
   }
 }
-@keyframes cell-ring-in {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
 /* Respect a reduced-motion preference — collapse every transition and
    animation to near-instant. */
 @media (prefers-reduced-motion: reduce) {

@@ -2,42 +2,43 @@
 
 The single source of truth for what one board cell looks like in every state, and for the
 rules that decide what happens when two states meet. Read this before touching
-`src/components/Cell.tsx`, `src/components/cellBorders.ts` or any ring in `src/index.css`.
+`src/components/Cell.tsx`, `src/components/cellBorders.ts` or the board rules in
+`src/index.css`.
 
-Drawn to scale, state by state, at
-<https://claude.ai/artifact/MqZmNo7K9s6LM7PvPedPYZ>. That page generates its drawings from
-the rules below, so the two cannot drift apart by accident.
-
-**Status: accepted** 2026-12-04, and built the same day
-([ADR-0026](../docs/decisions/ADR-0026-ring-is-an-outline-measured-from-the-line.md)).
-Sections 1 to 4 are the rules the code now follows. Section 6 lists the defects this
-replaced and section 7 the criteria it was checked against.
+**Status: accepted** 2026-12-04, rings removed 2026-12-05. Sections 1 to 4 are the rules
+the code follows. Section 5 lists the states to draw, section 6 the defects the rings
+caused and section 7 what the board is checked against. Section 8 is the ring geometry as
+it stood, kept because the defect list refers to it.
 
 ---
 
 ## 1. The state model
 
-A cell carries three independent things. They combine, so a cell can be all three at once.
+A cell carries two things. They combine, so a cell can be both at once.
 
-**Fill** says whose cell it is. Exactly one applies, in this order:
+**Fill** says what the cell is. **Exactly one thing owns it**, in this order. A louder
+claim replaces a quieter one rather than stacking on it.
 
 | Fill | When | Value |
 |---|---|---|
 | Error | the entered value conflicts | `bg-red-200` |
-| Hinted | this cell is the hint's subject | `bg-amber-300` |
-| Selected | the player's cursor is here | `.cell-selected`, a darker tint of the cell's own cage |
+| Hinted | this cell is the hint's subject, with no reasoning printed in it | `bg-amber-300` |
+| Role | the current step names this cell | `--cell-<role>-fill` for its role |
+| Hint subject | the hint prints its reasoning here | `--cell-conclusion-fill` once the answer is settled, `--cell-assumption-fill` while it is still a candidate list |
+| Region | this cell belongs to the hint's constrained region | `--hint-region-fill` |
+| Cursor | the player's cursor is here | `--cell-cursor`, gold, the same on every cage |
 | Cage | everything else | `--cell-fill` from the `.cage-N` class |
 
-A dimmed cell keeps its fill and fades to `--dim-opacity`, lines and all. Dimming is a
-property of the board, not of the cell: during a stepped hint every cell the step does not
-name is dimmed. **A cell the step does name paints its own grid lines in the colour a
-dimmed line comes out as**, `--border-cage-dim` and `--cell-inner-dim`: the ink mixed with
-the board's background, not faded over the cell's own fill. Without that the named cell
-carries two dark sides, its own top and left, against two faint ones drawn by its dimmed
-neighbours, which is not a border anyone drew. Mixed rather than faded, because a named
-cell keeps its fill: faded ink over a full-strength fill lands darker than the same ink
-over the page, and two faded lines meeting at a corner stack into a dark square. The ring
-is what marks a named cell; the grid stays even.
+The cursor is the quietest of them, so on a cell something louder has claimed it does not
+take the fill at all. It shows as a **small gold dot** in the cell's bottom-right corner
+instead, ringed in `--cell-cursor-mark` so it still reads on the amber assumption fill.
+What the step is saying about that cell is the reason the board is open; the cursor only
+has to be findable.
+
+The cursor's gold is one colour the player learns once, not a tint of whatever cage it
+lands on. In light mode it separates by saturation, since the cages are pale pastels and
+the luminance contrast is only 1.0 to 1.3:1; in dark mode it separates by lightness and
+sits at least 3.1:1 from every cage.
 
 **Content** says what is printed. Exactly one applies, in this order:
 
@@ -50,46 +51,47 @@ is what marks a named cell; the grid stays even.
 | Player notes | the player has pencilled candidates |
 | Nothing | empty |
 
-**Ring** says why the cell is worth looking at. **Exactly one ring, or none.** This is the
-rule the current code breaks, and section 2 is about it.
+### Dimming during a step
 
-| Ring | Colour | Meaning |
-|---|---|---|
-| Highlight | the role's chain token | this cell's part in the current hint step |
-| Hint | `--cell-conclusion` settled, `--cell-assumption` open | this cell is the hint's subject |
-| Region | `--cell-deduction` | this cell belongs to the hint's constrained region |
-| Selection | `--cell-sel-ring`, a stronger tint of the cell's own cage (darker in light mode, lighter in dark) | the player's cursor is here, **and a hint is open** |
+Dimming is a property of the board, not of the cell: while a stepped hint is open, every
+cell the step does not name is dimmed.
 
-### Precedence
+**Every grid line on the board goes to the dim ink**, on named and unnamed cells alike:
+`--border-cage-dim` and `--cell-inner-dim`, the ink mixed with the board's background
+rather than faded over the cell's own fill. One weight of line everywhere, so the fills
+are the only thing left at full strength and a named cell is not fenced off by four
+darker sides.
 
-When more than one ring applies to the same cell, the first in this list wins and the
-others are not drawn:
+That is why a dimmed cell cannot simply fade whole, which is what it used to do: fading
+an already dim line would dim it twice and the grid would drop out from under the step.
+Instead a dimmed cell **mixes its fill down** by `--dim-mix` toward `--surface-board` and
+**fades its content** to `--dim-opacity`.
 
-1. **Highlight** (a step is making a claim about this cell)
-2. **Hint** (the hint's subject)
-3. **Region** (membership in a set)
-4. **Selection** (where the cursor is)
+Mixed rather than faded, for the lines, because a named cell keeps its fill: faded ink
+over a full-strength fill lands darker than the same ink over the page, and two faded
+lines meeting at a corner stack into a dark square (defects 14 and 15).
 
-The cell never draws two. A selected cell that is also the hint's subject shows the hint
-ring, because the hint is the louder thing and the fill already says where the cursor is.
+### No rings, and no focus ring
 
-**The selection ring is drawn only while a hint is open.** On a plain board the tint is
-the only mark on the grid, so it carries the cursor by itself and a ring around it is one
-line too many: the player sees a cell boxed off for no reason the board explains. Once a
-hint is open the board has other rings to tell apart, and the cursor needs one of its own
-so it is read as a mark rather than as a shade of the cage. The tint stays either way.
+**The board draws no rings.** Everything a ring used to say is said with the fill. The
+cursor had been ringed only while a hint was open, on the reasoning that a board with
+other rings on it needs one for the cursor too; with no rings at all that reason is gone.
+
+Rings went because they are four bands of colour squeezed into the few pixels either side
+of a grid line, and almost every defect in section 6 is two layers fighting over those
+pixels. The fill has the whole cell and nothing to collide with.
 
 **A cell draws no browser focus ring either** (`[role='gridcell']:focus-visible` is set to
 `outline: none` in `src/index.css`). The board uses a roving tabindex, so DOM focus always
 sits on the selected cell: an arrow key left the browser drawing its own white-and-orange
-box over the cell the tint already marked, in whatever accent colour the machine happened
-to be set to. The tint is the focus indicator, and it tracks the arrows because focus and
-selection are the same cell. Anything that moves DOM focus onto a cell the tint does not
+box over the cell the fill already marked, in whatever accent colour the machine happened
+to be set to. The fill is the focus indicator, and it tracks the arrows because focus and
+selection are the same cell. Anything that moves DOM focus onto a cell the fill does not
 mark would have to bring its own indicator back.
 
 ---
 
-## 2. The ring geometry
+## 2. Grid lines
 
 Three facts about the board decide this:
 
@@ -100,85 +102,25 @@ Three facts about the board decide this:
 - A line is 2px between two cages (`--border-cage-width`) and 1px inside one cage
   (`--border-inner-width`).
 
-**Rule: a ring is the outline of its region, drawn as one path.** The region is one cell,
-or a whole highlight set. The outline is `--ring-width` thick and drawn inward. Its corners
-are where the offset segments cross, so a turn is a mitre rather than two rectangles that
-have to agree about where the corner is. Nothing is stretched past the region, nothing is
-drawn outset.
-
-**Rule: the gap is measured from the grid line, not from the cell.** A segment whose line
-lies **inside** the region steps in by that line's width plus `--ring-gap`; a segment whose
-line lies in the cell **outside** steps in by `--ring-gap` alone. The visible distance
-between ring and line is then the same 1px the whole way round.
-
-Those two rules are one decision, and it is the decision the first four drafts got wrong.
-Per-cell rectangles cannot satisfy both of the things we want, because a grid line belongs
-to the cell below or right of it: it lies inside the region along a cell's top and left and
-outside it along the right and bottom. Measure the inset from the cell and the gap comes
-out 1px on two sides and 3px on the other two. Measure it from the line and the gap is even
-but the rectangles disagree at a corner by the line's width, which shows as a step or a
-blob at every bend. A path has neither problem: each segment takes its own offset, and the
-corner is wherever the two offset segments happen to cross.
-
-**Rule: a straight run of the outline keeps one offset, the largest any of its segments
-needs.** A run can pass two weights of line: a cage boundary beside one cell of it and a
-within-cage line beside the next. Giving each cell its own offset clears both by 1px and
-steps the band by the difference, which reads as a broken line. One offset per run makes
-the band straight, 1px clear of the heaviest line it passes and no closer anywhere. This
-holds for a region's cells too, which keep a full ring each: the collinear bands down one
-side of a region are one run.
-
 **Rule: the grid is never broken.** Every cage line, inner line and frame segment is drawn
-in full, whatever rings sit beside it. A ring never replaces, covers or shortens one. The
-cage structure is the puzzle; a hint is an overlay on it, and an overlay that erases the
-board underneath is worse than no overlay. One exception follows.
+in full, whatever the cells either side of it are doing. The cage structure is the puzzle;
+a hint is an overlay on it, and an overlay that erases the board underneath is worse than
+no overlay. With the rings gone there is no longer any exception to this: a highlight set
+keeps its internal lines, and reads as one thing because its cells share one fill.
 
 **Rule: lines stack by weight.** Inner lines are laid down first and cage lines over them,
 so a 1px line can never cut the 2px cage line or the board frame it runs into.
 
-### The one exception
-
-**A boundary between two cells of the same highlight set carries no grid line.** The set is
-one region and one claim for as long as the step lasts, so it has one outline and nothing
-inside it. This is the only boundary anywhere that has no line.
-
-### Implementation
-
-Every ring is drawn per cell, by `Cell.tsx`, as four insets of one box: `ringInset` gives
-each side its offset from the line its run passes (`runEdge` in `Board`), and a side shared with a cell in the same
-set is not drawn and its box reaches the boundary, so the two cells' bands overlap there
-and the outline runs on. The box's corners are the vertices an offset path would have.
-
-A multi-cell set needs one thing more. Where the set wraps round the cell diagonally
-outside a corner, the outline turns inside a cell that draws neither of the two sides
-meeting there, and neither neighbour's band reaches round the turn. `Board` finds those
-corners (`RingBend`) and hands each one the two neighbours' line kinds; `bendLegs` draws
-the L between the two bands, each leg where that neighbour's own band sits.
-
-The visual spec draws the same thing as a single path, and its generated outline for the
-L-shaped set of three is:
-
-```
-M95 3 L95 50 L143 50 L143 95 L50 95 L50 3 Z
-M92 6 L92 53 L140 53 L140 92 L53 92 L53 6 Z
-```
-
-Outer ring then inner, `fill-rule: evenodd`, on a 48px grid whose top edge is the 2px board
-frame. Every segment sits 1px clear of its line, and the bend at (95, 50) is a vertex. The
-per-cell boxes and legs land on those same pixels, which is why the app does not carry an
-SVG overlay and a `ResizeObserver` to measure the board.
-
-### Width
-
-`--ring-width` is **3px**, the same for every ring. The rings are told apart by colour,
-not by weight. `--ring-gap` is **1px**, the same on every segment.
+**The cage-corner patch.** Where a cage boundary turns a corner that neither of the cell's
+own edges reaches, the cell paints a small cage-coloured square at its top-left to close
+the L. Always drawn, since nothing covers a grid line any more.
 
 ### The content box
 
 Every digit, candidate note, ghost value and region chip sits in a box inset
-`--cell-content-inset` from the cell's edge: **8px**, which is the widest grid line (2px),
-the gap (1px), a ring (3px) and 2px of margin. **The same box in every cell, ringed or
-not**, so a hint appearing or going cannot shift a digit by a pixel.
+`--cell-content-inset` from the cell's edge: **5px**, the widest grid line (2px) plus 3px
+of margin. **The same box in every cell**, so a hint appearing or going cannot shift a
+digit by a pixel.
 
 The candidate grid divides that box, 3 columns by as many rows as the puzzle's candidate
 count needs, rather than taking fixed offsets from the cell edge. A 5x5 board uses two
@@ -186,7 +128,7 @@ rows, an 8x8 board three.
 
 ### Corners
 
-A board-corner cell rounds that corner by `--radius-card`, and its ring follows.
+A board-corner cell rounds that corner by `--radius-card`.
 
 ---
 
@@ -196,51 +138,50 @@ A board-corner cell rounds that corner by `--radius-card`, and its ring follows.
 |---|---|---|
 | plain, same cage | plain, same cage | 1px `--cell-inner` |
 | plain | plain, other cage | 2px `--border-cage` |
-| ringed | plain | the line as usual, with the ring 1px inside it |
-| plain | ringed | the line as usual, with the ring 1px inside it |
-| ringed | ringed, different rings | the line as usual, a ring 1px clear of it on each side, no third colour |
-| ringed | ringed, same highlight set | nothing: no grid line, and neither cell rings it |
+| any | any, during a step | the same line, in the dim ink, whether or not the step names either cell |
+
+Two cells in the same highlight set are told apart from their neighbours by sharing one
+fill, not by anything the boundary between them does.
 
 ---
 
 ## 4. Z-order
 
-With nothing reaching outside its own region, and a gap between every ring and every line,
-stacking stops deciding anything. Two rules remain, for tidiness rather than correctness:
+Nothing a cell draws reaches outside its own box, so stacking decides nothing. Two rules
+remain, for tidiness rather than correctness:
 
-- Lines before rings.
 - Inner lines before cage lines, so a 1px line never cuts a 2px one or the frame.
+- The cage-corner patch over both.
 
-A multi-cell set's outline is still drawn by the cells, each its own part of it. It can
-be, because no part of it overlaps anything.
+Cells carry no `z-index`. They used to be raised against each other because a ring reached
+into its neighbour to land on the shared grid line, and whichever cell sat higher won the
+overlap.
 
 ---
 
 ## 5. The states to draw
 
-The visual spec renders each of these. They are the full set.
-
 **Resting:** empty inside a cage; empty on a cage boundary; clue; player value; player
 notes; board-corner cell.
 
-**Player:** selected empty; selected with a value; selected on a cage boundary; error. The
-three selected states are tint only, since no hint is open in them (§1).
+**Player:** selected empty; selected with a value; selected on a cage boundary; error.
 
-**Hint:** hint subject open (amber ring, candidate grid); hint subject settled (green ring,
-answer); region cell; region cell carrying the chip.
+**Hint:** hint subject open (assumption fill, candidate grid); hint subject settled
+(conclusion fill, answer); region cell; region cell carrying the chip.
 
-**Step:** each of the four highlight roles; a highlight set of three cells in an L; a
-ghost value during a trial; a dimmed cell.
+**Step:** each of the four role fills; a role set of three cells in an L; a ghost value
+during a trial; a dimmed cell; the cursor's gold dot on a cell the step has named.
 
-**Adjacency:** selected beside hint subject; two highlight roles side by side; a ringed
-cell beside a plain cell of another cage.
+**Adjacency:** selected beside hint subject; two role fills side by side; a filled cell
+beside a plain cell of another cage.
 
 ---
 
-## 6. Defects this replaces
+## 6. Defects the rings caused
 
-Found by playing, 2026-12-02 to 2026-12-04; 7 to 11 by reading the drafts of this spec.
-Every one is two layers fighting over the same few pixels at a cell boundary.
+Found by playing, 2026-12-02 to 2026-12-05; 7 to 11 by reading the drafts of this spec.
+Almost every one is two layers fighting over the same few pixels at a cell boundary, which
+is the case for dropping rings altogether.
 
 1. **A ring's reach was painted over by the neighbour it reached into.** The target cell's
    green vanished under the neighbour's amber.
@@ -253,33 +194,26 @@ Every one is two layers fighting over the same few pixels at a cell boundary.
    hairline inside the blue.
 5. **Two rings on one cell.** A gold ring drawn inside a green one, which the precedence
    in section 1 forbids outright.
-6. **A white hairline between a ring and the cell above it.** Not yet reproduced; the
-   geometry in section 2 should make it impossible, and criterion 9 is how we check.
+6. **A white hairline between a ring and the cell above it.** Never reproduced.
 7. **A ring swallowed the grid around it.** The first draft of this spec dropped the line
    on every boundary a ring touched, so a ringed cell lost the cage structure on its right
-   and below. The grid is now untouchable.
+   and below.
 8. **A highlight set notched at its inner bend.** Where the outline turned a corner across
    a cell, neither that cell nor its neighbours owned the corner square.
 9. **An inner line cut the board frame.** A 1px line drawn after the 2px frame ran
    straight through it.
 10. **A dark ring fused with the cage line.** The cage line is `oklch(54% 0 0)`. The
-    selection ring is the cage fill taken down 0.38 in lightness, which on `--cage-2`
+    selection ring was the cage fill taken down 0.38 in lightness, which on `--cage-2`
     lands on exactly 54%. Two bands of one lightness, touching, read as a single border
-    5px thick, and both the cage boundary and the ring are lost. `--ring-gap` is the
-    answer; a colour change was considered and not taken, section 8.
+    5px thick, and both the cage boundary and the ring are lost. See section 8.
 11. **The gap was even on two sides and three times too wide on the other two.** The fix
     for 8 gave a set one inset measured from the cell, which makes the visible gap the
     inset on the right and bottom but the inset minus the line's width on the top and
-    left. Measuring from the line instead, and drawing the outline as a path, settles 8
-    and 11 together. That is the rule in section 2.
-
-Found by Jonas in play on 2026-12-04, against the first build of this spec:
-
+    left.
 12. **A run of the outline stepped.** Each cell cleared its own line by 1px, so where a
     cage boundary gave way to a within-cage line down the side of a set, the band moved
-    1px sideways. The same showed down the side of a region, whose cells ring themselves.
-    One offset per run is the rule in section 2.
-13. **A named cell kept two dark sides during a step.** Dimming fades a cell whole, lines
+    1px sideways.
+13. **A named cell kept two dark sides during a step.** Dimming faded a cell whole, lines
     included, but a named cell is not dimmed, so its own top and left stayed at full
     strength against its neighbours' faint ones.
 14. **Fading those lines by alpha doubled them at the corner.** Two 30% shadows meeting in
@@ -292,10 +226,15 @@ Found by Jonas in play on 2026-12-04, against the first build of this spec:
     are mixed and opaque, not faded.
 16. **A cage corner at the edge of a set was left open.** The patch that closes a cage L
     turning inside a cell was skipped whenever the cell shared its top or left with a
-    highlight set. Sharing a side is not enough: the cage can turn at a point the set only
-    touches. Along the left of a set, the cage corner read as a pale 1px inner line where
-    the 2px cage line should have met it. The patch is now skipped only when the corner
-    itself is interior to the set, with the cells above, left and up-left all in it.
+    highlight set.
+
+Found by Jonas in play on 2026-12-05, which ended the rings:
+
+17. **The selection ring looked wrong on the gold fill.** A teal ring on a gold cell, and
+    the ring sat on the one cell whose fill already said everything a ring could. Pulling
+    on that thread found no ring with a job the fill could not do: the step dims every
+    other cell, so a role's fill is already the loudest thing on the board, and a region's
+    and the hint subject's fills are too. The rings went, and defects 1 to 16 with them.
 
 ---
 
@@ -303,55 +242,53 @@ Found by Jonas in play on 2026-12-04, against the first build of this spec:
 
 Each is checkable on a rendered board, and each is a thing that has actually gone wrong.
 
-1. **One ring.** No cell ever shows two ring colours. Inspecting any cell finds at most
-   one ring layer in the DOM.
-2. **Inside the cell.** A ring paints no pixel outside its own cell's box.
-3. **Closed.** Every ring is unbroken on all four sides it draws, including its corners.
-   No notch, no gap, no pixel of a grid line inside a corner.
-4. **The grid is whole.** Every cage line, inner line and frame segment is drawn in full,
-   whatever rings sit beside it. The only boundary without a line is one inside a
-   highlight set.
-5. **Lines stack by weight.** No 1px inner line cuts a 2px cage line or the board frame.
-   No ring band touches a grid line: on every cage and every cage boundary the two read as
-   two things, not as one thicker border.
-6. **Content clears the ring.** No digit, note or chip touches a ring or a grid line, and
-   nothing moves when a ring appears or goes.
-7. **Sets read as one.** Cells in the same highlight set show neither a ring line nor a
-   grid line between them, and the outline around the set is unbroken, inner bends
-   included. It keeps one thickness and one distance from the grid the whole way round:
-   no step and no thickening at a corner.
-8. **Two kinds meet cleanly.** Two adjacent ringed cells of different kinds each keep a
-   full ring inside their own cell, separated by that boundary's own grid line and nothing
-   else. No third colour.
-9. **No white.** No pixel of the page or board background appears between a ring and an
-   adjacent cell's fill, at 1x and at 2x device pixels. A grid line between them is not a
-   gap; the background is.
+1. **One claim per fill.** No cell blends two of the fills in section 1. Reading a cell's
+   computed `background-color` gives exactly one of them.
+2. **The grid is whole.** Every cage line, inner line and frame segment is drawn in full,
+   whatever the cells either side of it are doing. No boundary anywhere is missing a line.
+3. **Lines stack by weight.** No 1px inner line cuts a 2px cage line or the board frame.
+4. **Content clears the line.** No digit, note or chip touches a grid line, and nothing
+   moves when a hint appears or goes.
+5. **The grid reads evenly during a step.** No cell shows a line heavier, darker or
+   differently tinted than its neighbours' because the step names it, and no corner
+   darkens where two lines meet. Checkable without eyes: every line on the board equals
+   the ink mixed `--dim-mix` with `--surface`.
+6. **A dimmed cell recedes without taking the grid with it.** Its fill is mixed down and
+   its content faded; its lines are the same colour as every other line on the board.
+7. **The cursor is findable on every cage.** On a plain board, in both modes. In dark mode
+   that is at least 3:1 in luminance against each of the five cages; in light mode the
+   cages are pale pastels, so the cursor carries it on saturation instead and the check is
+   by eye on all five.
+8. **The cursor survives a step.** On a cell the step has named, the gold dot is visible
+   against that role's fill, the amber assumption fill included.
+9. **No white.** No pixel of the page or board background appears between two cells' fills
+   at 1x or 2x device pixels. A grid line between them is not a gap; the background is.
 10. **Both modes.** 1 to 9 hold in light and dark mode, and on all five cages.
-11. **Every state drawn.** Each state in section 5 renders, and matches the visual spec.
-12. **Runs are straight.** A straight run of any outline keeps one offset the whole way,
-    and no part of it is closer than `--ring-gap` to a line.
-13. **The grid reads evenly during a step.** No cell shows a line heavier, darker or
-    differently tinted than its neighbours' because the step names it, and no corner
-    darkens where two lines meet. Checkable without eyes: a named cell's line colour
-    equals the ink mixed `--dim-mix` with `--surface`, which is what a dimmed cell's line
-    composites to.
+11. **Every state drawn.** Each state in section 5 renders.
 
 Checked at 2x device pixels, because several of these are invisible at 1x.
 
 ---
 
-## 8. Settled: the selection ring's colour
+## 8. History: the ring geometry
 
-`--cell-sel-ring` is `oklch(from var(--cell-fill) calc(l - 0.38) calc(c * 2.1) h)`. Against
-`--border-cage` at 54% lightness that gives, per cage: 58.5%, **54%**, 50%, 50.5%, 58.5% in
-light mode, and 66.5%, 62%, 58%, 58.5%, 66.5% in dark. Cage 2 is identical to the cage line
-and the rest are within a few points, so `--ring-gap` is doing all the separating.
+Kept because the defects above refer to it. None of this is in the code.
 
-Taking it to `l - 0.58` in light mode would give 38.5%, 34%, 30%, 30.5%, 38.5%, every one
-at least 15 points clear of the line. **Not taken** (decided 2026-12-04): the gap separates
-them well enough, and leaving `--cell-sel-ring` alone keeps the selection reading as a tint
-of its own cage. The visual spec draws cage 2 three ways, flush, gapped, and gapped plus
-this colour, under "A dark ring against the cage line".
+A ring was the outline of its region, drawn as one path, `--ring-width` (3px) thick and
+drawn inward. The gap to the grid line was measured **from the line, not from the cell**:
+a segment whose line lay inside the region stepped in by that line's width plus
+`--ring-gap` (1px), a segment whose line lay in the cell outside stepped in by the gap
+alone, so the visible distance was the same the whole way round. A straight run of the
+outline kept one offset, the largest any of its segments needed, so a run that passed a
+cage boundary and then a within-cage line did not step sideways. A boundary between two
+cells of the same highlight set carried no grid line, the only boundary on the board that
+did not.
 
-The chain tokens do not have this problem: amber, blue, red and green are far from a
-neutral grey in both hue and chroma.
+Four things could ring a cell (a step's highlight, the hint's subject, a constrained
+region, the selection) and a cell drew at most one, by a precedence that is now the fill
+order in section 1.
+
+`--cell-sel-ring` was `oklch(from var(--cell-fill) calc(l - 0.38) calc(c * 2.1) h)`.
+Against `--border-cage` at 54% lightness that gave, per cage: 58.5%, **54%**, 50%, 50.5%,
+58.5% in light mode. Cage 2 was identical to the cage line, which is defect 10; the gap
+was doing all the separating.

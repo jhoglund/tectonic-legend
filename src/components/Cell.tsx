@@ -1,6 +1,5 @@
 import type { CSSProperties } from 'react';
-import type { CellBorders, CellEdge } from './cellBorders';
-import type { HighlightSides, RingBend, RingEdges } from './Board';
+import type { CellBorders } from './cellBorders';
 import type { HintNotes } from '../engine/hints';
 
 export type CellHighlight = 'assumption' | 'deduction' | 'contradiction' | 'conclusion' | null;
@@ -13,34 +12,9 @@ interface CellProps {
   isHinted: boolean;
   isDimmed: boolean;
   cellHighlight: CellHighlight;
-  /** Which sides of the highlight ring to draw. Null means all four;
-   *  a false side is one shared with a cell in the same highlight, so
-   *  the ring is drawn around the set and not around each cell (I13). */
-  highlightSides: HighlightSides | null;
-  /** The line each side of a highlight set's outline steps over here.
-   *  A whole straight run shares one, so the band cannot step where the
-   *  line beside it changes weight (`runEdge` in Board). */
-  highlightEdges: RingEdges | null;
-  /** Concave corners of a highlight set's outline that fall inside this
-   *  cell, with the neighbours' insets the legs have to meet. Empty for
-   *  a single cell, and for a cell on a straight run (see `bendLegs`). */
-  highlightBends: RingBend[];
-  /** This cell's top-left point is inside a highlight set, so the set
-   *  carries no lines through it and the cage patch is left out. True
-   *  only when the cells above, left and up-left share the highlight. */
-  cornerInSet: boolean;
-  /** The line each side of this cell's region ring steps over, one per
-   *  straight run of the region's edge (`runEdge` in Board). */
-  regionEdges: RingEdges | null;
   /** A hint step owns the board: cells it does not name are dimmed, and
    *  a cell it names dims its own grid lines to match (ADR-0023). */
   inStep: boolean;
-  /** A hint is open on the board. The selection ring is drawn only
-   *  then: with a hint on screen the board carries other rings to be
-   *  told apart, so the cursor needs one too. On a plain board the
-   *  tint is the only mark there is, so it says where the cursor is
-   *  on its own (specs/cell-states.md §1). */
-  hintOpen: boolean;
   ghostValue: number;
   notes: Set<number>;
   /** A deductive hint's candidate-note reasoning, drawn in this cell
@@ -68,132 +42,19 @@ interface CellProps {
   } | null;
 }
 
-/** Ring colour for each contradiction-chain highlight. Semantic tokens,
- *  see design-tokens §4. */
-const HIGHLIGHT_COLOR: Record<string, string> = {
-  assumption: 'var(--cell-assumption)',
-  deduction: 'var(--cell-deduction)',
-  contradiction: 'var(--cell-contradiction)',
-  conclusion: 'var(--cell-conclusion)',
-};
-
-const ALL_SIDES: HighlightSides = {
-  top: true,
-  right: true,
-  bottom: true,
-  left: true,
-};
-
-/** One ring: its colour, the sides it draws, and the concave corners of
- *  a multi-cell outline that fall inside this cell. A cell draws exactly
- *  one ring, or none (specs/cell-states.md §1). */
-interface Ring {
-  color: string;
-  sides: HighlightSides;
-  /** The line each side steps over. A single cell's ring takes the
-   *  cell's own four edges; a set's takes one per straight run. */
-  edges: RingEdges;
-  bends: RingBend[];
+/** The fill for the hint's own target cell: conclusion green once the
+ *  answer is settled, assumption amber while it is still a candidate
+ *  list (ADR-0015). */
+function hintSettledFill(notes: HintNotes): string {
+  const settled =
+    notes.kind === 'answer' ||
+    (notes.kind === 'grid' && notes.survivor !== undefined);
+  return settled
+    ? 'var(--cell-conclusion-fill)'
+    : 'var(--cell-assumption-fill)';
 }
 
-/**
- * How far a ring segment steps in from the cell's edge on one side.
- *
- * **The gap is measured from the grid line, not from the cell**
- * (specs/cell-states.md §2). An interior line belongs to the cell below
- * or to the right of it, so along a cell's top and left the line lies
- * inside the cell and the ring steps over it first; along the right and
- * bottom it lies in the neighbour, and the ring steps in by the gap
- * alone. `borders.bottom` / `borders.right` are set only on the board
- * frame, which is exactly the case where the line is inside this cell,
- * so one rule covers all four sides.
- *
- * Measure from the cell instead and the visible gap comes out 1px on two
- * sides and three times that on the other two, which was defect 11.
- */
-function ringInset(edge: CellEdge): string {
-  if (edge === 'cage') {
-    return 'calc(var(--border-cage-width) + var(--ring-gap))';
-  }
-  if (edge === 'inner') {
-    return 'calc(var(--border-inner-width) + var(--ring-gap))';
-  }
-  return 'var(--ring-gap)';
-}
-
-/** A ring side's offset from the cell's edge. A side shared with a cell
- *  in the same set is not drawn and its box reaches the boundary, so the
- *  two cells' bands overlap there and the outline runs on unbroken. */
-function sideInset(drawn: boolean, edge: CellEdge): string {
-  return drawn ? ringInset(edge) : '0px';
-}
-
-/** The ring as four insets of one box, so its corners are that box's
- *  corners: the same vertices an offset path would have. */
-function ringShadow({ color, sides }: Ring): string {
-  const w = 'var(--ring-width)';
-  // A var() cannot be negated by a leading minus; the whole declaration
-  // would be dropped as invalid and the ring would vanish.
-  const neg = 'calc(-1 * var(--ring-width))';
-  return [
-    sides.top ? `inset 0 ${w} 0 0 ${color}` : null,
-    sides.left ? `inset ${w} 0 0 0 ${color}` : null,
-    sides.right ? `inset ${neg} 0 0 0 ${color}` : null,
-    sides.bottom ? `inset 0 ${neg} 0 0 ${color}` : null,
-  ]
-    .filter(Boolean)
-    .join(', ');
-}
-
-/**
- * The two legs that close a concave corner of a set's outline.
- *
- * At such a corner the cell draws neither of the two sides that meet
- * there, because both are shared with a cell in the set, and neither
- * neighbour's band reaches round the turn: the cell above draws its side
- * down to this cell's edge and stops, the cell beside draws its side up
- * to the same point from the other direction. The legs are the L between
- * them, each placed where that neighbour's own band sits, so the outline
- * keeps one thickness and one distance from the grid through the turn
- * (criterion 7).
- */
-function bendLegs(
-  bend: RingBend,
-  color: string,
-): { key: string; style: CSSProperties }[] {
-  const arm = ringInset(bend.vertical);
-  const leg = ringInset(bend.horizontal);
-  const w = 'var(--ring-width)';
-  const atTop = bend.corner === 'tl' || bend.corner === 'tr';
-  const atLeft = bend.corner === 'tl' || bend.corner === 'bl';
-  const y = (d: string): CSSProperties => (atTop ? { top: d } : { bottom: d });
-  const x = (d: string): CSSProperties => (atLeft ? { left: d } : { right: d });
-  const base: CSSProperties = {
-    position: 'absolute',
-    background: color,
-    pointerEvents: 'none',
-    animation: 'cell-ring-in var(--motion-fast)',
-  };
-  return [
-    {
-      key: `${bend.corner}-arm`,
-      style: { ...base, ...y('0px'), ...x(arm), width: w, height: leg },
-    },
-    {
-      key: `${bend.corner}-leg`,
-      style: {
-        ...base,
-        ...y(leg),
-        ...x('0px'),
-        width: `calc(${arm} + ${w})`,
-        height: w,
-      },
-    },
-  ];
-}
-
-/** Round one board corner. The cell rounds it by the board's radius; a
- *  ring sits inside the frame, so it rounds by that much less. */
+/** Round one board corner, by the board's radius. */
 function cornerRadius(
   corner: CellBorders['boardCorner'],
   radius: string,
@@ -309,17 +170,12 @@ function RegionChip({ set }: { set: number[] }) {
  * turns a corner that neither of the cell's own edges reaches
  * (`borders.cornerTL`), the cell paints a small cage patch to close it.
  *
- * A ring is a separate child layer that fades in (`cell-ring-in`). Four
- * things ring a cell (a hint step's highlight, the hint's subject, a
- * constrained region, the selection) and a cell draws at most one of
- * them, by the precedence in specs/cell-states.md §1. A ring is the
- * outline of its region, laid `--ring-gap` inside the grid line on every
- * segment and never reaching outside its own cell: see `ringInset` for
- * why the inset differs per side, and `bendLegs` for a set's corners.
- * A player-entered value grows into place via `cell-value-enter`. Both
- * keyframes live in src/index.css. The selected cell's background, ring,
- * and value ink are a darker tint of its own cage colour — the
- * `.cell-selected` / `.cell-selected-ink` classes in src/index.css.
+ * The cell draws no rings. Everything that used to be ringed is said
+ * with the fill instead, and exactly one thing owns it, by the
+ * precedence in specs/cell-states.md §1. A player-entered value grows
+ * into place via `cell-value-enter` in src/index.css. The cursor's gold
+ * fill and the ink that reads on it are the `.cell-selected` /
+ * `.cell-selected-ink` classes there.
  */
 export function Cell({
   value,
@@ -329,13 +185,7 @@ export function Cell({
   isHinted,
   isDimmed,
   cellHighlight,
-  highlightSides,
-  highlightEdges,
-  regionEdges,
-  highlightBends,
-  cornerInSet,
   inStep,
-  hintOpen,
   ghostValue,
   notes,
   hintNotes,
@@ -350,63 +200,78 @@ export function Cell({
   // Cage fill comes from the design tokens via the `.cage-N` class.
   const cageClass = `cage-${(colorIndex % 5) + 1}`;
   // Transient hint / error states override the fill via a Tailwind
-  // class and take precedence over the selection tint.
+  // class and take precedence over everything below them.
   const stateBgClass = isHinted ? 'bg-amber-300' : isError ? 'bg-red-200' : '';
-  // The dim is a token, because a named cell's lines have to match it.
-  const dimStyle = isDimmed ? { opacity: 'var(--dim-opacity)' } : {};
-  // The selected cell gets the `.cell-selected` cage-tint class — a
-  // darker tint of its own cage — unless a hint / error already owns
-  // it. A notes hint owns the cell too: its ring stands in for the
-  // selection ring, so the selection tint steps aside.
-  const selectedTint = isSelected && !stateBgClass && !hintNotes;
 
-  // Background: hint / error and the selected cell come from classes;
-  // every other cell takes its cage fill inline.
+  // The fill is the only mark a cell has now, so exactly one thing may
+  // own it, by the precedence in specs/cell-states.md §1: error, hint
+  // subject, the step's role, the region, the cursor, the cage. A
+  // louder claim replaces a quieter one rather than stacking on it.
+  //
+  // The cursor is the quietest of them, so on a cell the step has
+  // already named it does not get the fill at all. It shows as a small
+  // gold mark instead: what the step is saying about that cell is the
+  // reason the board is open, and the cursor only has to be findable.
+  const roleFill = cellHighlight
+    ? `var(--cell-${cellHighlight}-fill)`
+    : hintNotes
+      ? hintSettledFill(hintNotes)
+      : isRegionCell
+        ? 'var(--hint-region-fill)'
+        : null;
+  const selectedFill = isSelected && !stateBgClass && !roleFill;
+  // The cursor lost the fill to something louder but is still here.
+  const cursorMark = isSelected && !selectedFill && !stateBgClass;
+
+  // Background: hint / error and the cursor come from classes, a role
+  // and the region from the tokens above, every other cell its cage.
+  const ownFill =
+    stateBgClass || selectedFill ? undefined : (roleFill ?? 'var(--cell-fill)');
+  // A cell the step does not name mixes its fill down toward the board
+  // rather than fading, so its grid lines keep the one dim weight every
+  // other line on the board already has.
   const background =
-    stateBgClass || selectedTint ? undefined : 'var(--cell-fill)';
+    isDimmed && ownFill
+      ? `color-mix(in srgb, ${ownFill} var(--dim-mix), var(--surface-board))`
+      : ownFill;
 
-  // Value ink — error red and the selected cell come from classes; a
-  // clue is bold dark ink, a player entry the cage-tinted ink.
+  // Value ink — error red and the cursor come from classes; on a role
+  // fill the ink has to clear four different colours, so it is its own
+  // token; otherwise a clue is bold dark ink and a player entry the
+  // cage-tinted ink.
   const valueWeight = isClue ? 'font-bold' : 'font-medium';
-  const valueColor = isClue ? 'var(--cell-text)' : 'var(--cell-player)';
+  const valueColor = roleFill
+    ? 'var(--cell-role-ink)'
+    : isClue
+      ? 'var(--cell-text)'
+      : 'var(--cell-player)';
 
   // Box-shadow stack — the cell's grid lines as insets, cage entries
   // first so the darker 2px line always paints over the 1px inner line
-  // at a shared corner; a chain-highlight ring goes on top. `top`/`left`
-  // are always drawn; `bottom`/`right` only on the board's edge cells
-  // (the outer frame). The selection ring is a separate child layer.
+  // at a shared corner. `top`/`left` are always drawn; `bottom`/`right`
+  // only on the board's edge cells (the outer frame).
   //
-  // The one boundary on the board with no grid line is one between two
-  // cells of the same highlight set (specs/cell-states.md §2): the set
-  // is one region and one claim while the step lasts, so it has one
-  // outline and nothing inside it. Every other line is drawn in full,
-  // whatever rings sit beside it.
-  //
-  // While a step owns the board, a cell it does not name fades whole,
-  // lines and all. A cell it does name keeps its fill, so it draws its
-  // own lines at the same strength instead: otherwise a named cell
-  // stands out with two dark sides (its own top and left) and two faint
-  // ones (its neighbours'), which is not a border anyone drew.
-  const dimLines = inStep && !isDimmed;
-  const cageLine = dimLines ? 'var(--border-cage-dim)' : 'var(--border-cage)';
-  const innerLine = dimLines ? 'var(--cell-inner-dim)' : 'var(--cell-inner)';
-  const setSides = cellHighlight ? (highlightSides ?? ALL_SIDES) : ALL_SIDES;
+  // While a step owns the board **every** line goes to the dim ink, on
+  // named and unnamed cells alike. One weight of line everywhere, so
+  // the fills are the only thing left at full strength and a named cell
+  // is not fenced off by sides darker than its neighbours'. That also
+  // means an unnamed cell can no longer fade whole: fading an already
+  // dim line would dim it twice and the grid would drop out from under
+  // the step. Its fill is mixed down and its content faded instead.
+  const cageLine = inStep ? 'var(--border-cage-dim)' : 'var(--border-cage)';
+  const innerLine = inStep ? 'var(--cell-inner-dim)' : 'var(--cell-inner)';
   const shadows: string[] = [];
   const cage: string[] = [];
   const inner: string[] = [];
-  if (setSides.top) {
-    if (borders.top === 'cage') {
-      cage.push(`inset 0 var(--border-cage-width) 0 0 ${cageLine}`);
-    } else if (borders.top === 'inner') {
-      inner.push(`inset 0 var(--border-inner-width) 0 0 ${innerLine}`);
-    }
+  if (borders.top === 'cage') {
+    cage.push(`inset 0 var(--border-cage-width) 0 0 ${cageLine}`);
+  } else if (borders.top === 'inner') {
+    inner.push(`inset 0 var(--border-inner-width) 0 0 ${innerLine}`);
   }
-  if (setSides.left) {
-    if (borders.left === 'cage') {
-      cage.push(`inset var(--border-cage-width) 0 0 0 ${cageLine}`);
-    } else if (borders.left === 'inner') {
-      inner.push(`inset var(--border-inner-width) 0 0 0 ${innerLine}`);
-    }
+  if (borders.left === 'cage') {
+    cage.push(`inset var(--border-cage-width) 0 0 0 ${cageLine}`);
+  } else if (borders.left === 'inner') {
+    inner.push(`inset var(--border-inner-width) 0 0 0 ${innerLine}`);
   }
   if (borders.bottom === 'cage') {
     cage.push(`inset 0 calc(-1 * var(--border-cage-width)) 0 0 ${cageLine}`);
@@ -416,71 +281,9 @@ export function Cell({
   }
   shadows.push(...cage, ...inner);
 
-  // A notes hint rings its target cell (ADR-0015): conclusion green when
-  // the answer is settled, assumption amber for a bare candidate list.
-  const hintSettled =
-    !!hintNotes &&
-    (hintNotes.kind === 'answer' ||
-      (hintNotes.kind === 'grid' && hintNotes.survivor !== undefined));
-
-  // Exactly one ring, by the precedence in specs/cell-states.md §1:
-  // highlight, then hint, then region, then selection. A louder claim
-  // replaces a quieter one rather than stacking on it, which is what
-  // used to bury a target cell's green under a step's amber. The brand
-  // colour is a fallback for the rare selected-while-hinted cell, where
-  // the amber state fill means there is no `--cell-sel-ring`.
-  //
-  // The selection ring is drawn only while a hint is open. On a plain
-  // board the tint is the only mark on the grid, so it carries the
-  // cursor by itself and a ring around it is one line too many. Once a
-  // hint puts other rings on the board the cursor needs one of its own
-  // to be read as a mark rather than as a shade of the cage.
-  const cellEdges: RingEdges = {
-    top: borders.top,
-    right: borders.right,
-    bottom: borders.bottom,
-    left: borders.left,
-  };
-  const ring: Ring | null = cellHighlight
-    ? {
-        color: HIGHLIGHT_COLOR[cellHighlight],
-        sides: setSides,
-        edges: highlightEdges ?? cellEdges,
-        bends: highlightBends,
-      }
-    : hintNotes
-      ? {
-          color: hintSettled
-            ? HIGHLIGHT_COLOR.conclusion
-            : HIGHLIGHT_COLOR.assumption,
-          sides: ALL_SIDES,
-          edges: cellEdges,
-          bends: [],
-        }
-      : isRegionCell
-        ? {
-            color: 'var(--cell-deduction)',
-            sides: ALL_SIDES,
-            edges: regionEdges ?? cellEdges,
-            bends: [],
-          }
-        : isSelected && hintOpen
-          ? {
-              color: 'var(--cell-sel-ring, var(--brand-600))',
-              sides: ALL_SIDES,
-              edges: cellEdges,
-              bends: [],
-            }
-          : null;
-
   // A board-corner cell rounds that corner, so its frame box-shadow
-  // follows the board's radius. A ring sits inside the frame by the line
-  // and the gap, so it rounds by that much less and stays concentric.
+  // follows the board's radius.
   const cellCorner = cornerRadius(borders.boardCorner, 'var(--radius-card)');
-  const ringCorner = cornerRadius(
-    borders.boardCorner,
-    'calc(var(--radius-card) - var(--border-cage-width) - var(--ring-gap))',
-  );
 
   return (
     // Keys are handled once, by SolvingScreen's window keydown listener
@@ -502,32 +305,27 @@ export function Cell({
           }
         : {})}
       className={`relative flex cursor-pointer select-none items-center justify-center
-        ${cageClass} ${stateBgClass} ${selectedTint ? 'cell-selected' : ''}`}
+        ${cageClass} ${stateBgClass} ${selectedFill ? 'cell-selected' : ''}`}
       style={{
         aspectRatio: '1',
         containerType: 'inline-size',
         transition:
           'background-color var(--motion-fast), opacity var(--motion-fast)',
         ...cellCorner,
-        ...dimStyle,
         ...(background ? { background } : {}),
         ...(shadows.length ? { boxShadow: shadows.join(', ') } : {}),
-        // No z-index: nothing a cell draws reaches outside its own box
-        // any more, so stacking decides nothing (specs/cell-states.md
-        // §4). Cells used to be raised against each other because a
-        // ring reached into its neighbour to land on the shared grid
-        // line, and whichever cell sat higher won the overlap.
+        // No z-index: a cell draws nothing outside its own box, so
+        // stacking decides nothing (specs/cell-states.md §4). Cells used
+        // to be raised against each other because a ring reached into
+        // its neighbour to land on the shared grid line, and whichever
+        // cell sat higher won the overlap.
       }}
       onClick={onClick}
     >
       {/* Cage-corner patch: closes a cage L whose corner falls in this
-          cell but is reached by neither of its own edges. Drawn even
-          when the cell is ringed, since no ring covers a grid line any
-          more; skipped only where the corner itself is inside a
-          highlight set, which carries no lines at all. A shared top or
-          left alone is not enough: the cage can still turn its L at a
-          point the set only touches. */}
-      {!cornerInSet && borders.cornerTL && (
+          cell but is reached by neither of its own edges. Always drawn,
+          since nothing covers a grid line any more. */}
+      {borders.cornerTL && (
         <span
           aria-hidden="true"
           style={{
@@ -540,39 +338,32 @@ export function Cell({
           }}
         />
       )}
-      {/* The ring: four insets of one box, so its corners are the box's
-          corners and there is nothing to notch. Each side steps in from
-          the grid line rather than from the cell (`ringInset`), so the
-          gap reads the same the whole way round. A side shared with a
-          cell in the same set is not drawn, and the box reaches the
-          boundary there, so the outline runs on into the neighbour. */}
-      {ring && (
-        <>
-          <span
-            aria-hidden="true"
-            style={{
-              position: 'absolute',
-              top: sideInset(ring.sides.top, ring.edges.top),
-              left: sideInset(ring.sides.left, ring.edges.left),
-              right: sideInset(ring.sides.right, ring.edges.right),
-              bottom: sideInset(ring.sides.bottom, ring.edges.bottom),
-              pointerEvents: 'none',
-              ...ringCorner,
-              boxShadow: ringShadow(ring),
-              animation: 'cell-ring-in var(--motion-fast)',
-            }}
-          />
-          {ring.bends
-            .flatMap((bend) => bendLegs(bend, ring.color))
-            .map(({ key, style }) => (
-              <span key={key} aria-hidden="true" style={style} />
-            ))}
-        </>
+      {/* The cursor on a cell the step has already named: it lost the
+          fill to the louder claim, so it shrinks to a gold dot with a
+          dark hairline, which keeps it findable even on the amber
+          assumption fill. */}
+      {cursorMark && (
+        <span
+          aria-hidden="true"
+          style={{
+            position: 'absolute',
+            right: 'var(--cell-content-inset)',
+            bottom: 'var(--cell-content-inset)',
+            width: '13cqw',
+            height: '13cqw',
+            borderRadius: '50%',
+            background: 'var(--cell-cursor)',
+            boxShadow: '0 0 0 1px var(--cell-cursor-mark)',
+            pointerEvents: 'none',
+          }}
+        />
       )}
       {/* Content sits in one box, inset `--cell-content-inset` from the
-          cell's edge: the widest grid line, the gap, a ring and a
-          margin. The same box in every cell, ringed or not, so a hint
-          appearing or going cannot shift a digit by a pixel. */}
+          cell's edge: the widest grid line plus a margin. The same box in
+          every cell, so a hint appearing or going cannot shift a digit by
+          a pixel. A cell the step does not name fades its content here
+          rather than on the cell, which would fade the grid lines too
+          (they are already dim, see the box-shadow stack above). */}
       <div
         style={{
           position: 'absolute',
@@ -580,6 +371,8 @@ export function Cell({
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
+          transition: 'opacity var(--motion-fast)',
+          ...(isDimmed ? { opacity: 'var(--dim-opacity)' } : {}),
         }}
       >
         {/* A ghost wins over the candidate grid: while a trial stands on
@@ -609,12 +402,12 @@ export function Cell({
             // replays the grow-in animation.
             key={value}
             className={`${valueWeight} ${isError ? 'text-red-600' : ''} ${
-              selectedTint ? 'cell-selected-ink' : ''
+              selectedFill ? 'cell-selected-ink' : ''
             }`}
             style={{
               fontSize: '42cqw',
               lineHeight: 1,
-              ...(isError || selectedTint ? {} : { color: valueColor }),
+              ...(isError || selectedFill ? {} : { color: valueColor }),
               // A player-entered value grows into place and its colour
               // settles in; clues are given, so they simply appear.
               ...(isClue ? {} : { animation: 'cell-value-enter var(--motion-base)' }),

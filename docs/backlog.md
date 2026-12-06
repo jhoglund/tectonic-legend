@@ -216,6 +216,22 @@ Queued 2026-05-17. Concrete improvement tasks — not yet scheduled into a phase
   board background and opaque (defects 14 and 15): fading the ink over a named cell's own
   fill left its lines darker than its neighbours' and stacked a dark square into every
   corner where two of them met.
+- **I15. ✅ The fill says it. The rings are gone.** Done 2026-12-05.
+  [ADR-0027](decisions/ADR-0027-the-fill-says-it-no-rings.md) records the decision and
+  [`specs/cell-states.md`](../specs/cell-states.md) is rewritten around it. Jonas, playing
+  the I14 build: a teal selection ring on the gold cursor cell, the one cell whose fill
+  already said everything a ring could. No ring turned out to have a job the fill could not
+  do, so every state that was ringed now takes the cell's fill, one owner at a time, and a
+  cell the cursor shares with a step's role gets a small gold dot instead. While a step is
+  open every grid line on the board goes to the dim ink, so a named cell is no longer
+  fenced off by four darker sides, and an unnamed cell mixes its fill down and fades its
+  content rather than fading whole. Sixteen defects went with the rings, along with
+  `ringInset`, `sideInset`, `ringShadow`, `bendLegs`, `runEdge`, `runEdges`, the
+  `cell-ring-in` keyframes and the `--ring-width` / `--ring-gap` tokens: about 290 lines
+  across `Cell.tsx` and `Board.tsx`. The dark-mode cursor was measured and brightened on
+  the way: the old deep gold sat 1.67:1 from the olive and neutral cages, which on those
+  two was no cursor at all; it is now at least 3.12:1 from every cage. The visual-spec
+  artifact for `cell-states.md` draws rings and is stale.
 
 ---
 
