@@ -91,11 +91,10 @@ success criteria.
 | `cell-role-ink` | `oklch(22% 0 0)` / `oklch(96% 0 0)` | Value ink that clears all four role fills |
 | `cell-cursor` | `#fbd24e` / `oklch(64% 0.12 85)` | The cursor's fill, the same gold on every cage. Light mode separates by saturation (the cages are pale pastels, so luminance contrast is only 1.0-1.3:1); dark mode separates by lightness and is at least 3.1:1 from every cage |
 | `cell-cursor-ink` | `oklch(28% 0.06 80)` / `oklch(25% 0.05 85)` | Value ink on the cursor's fill |
-| `cell-cursor-mark` | `oklch(25% 0 0)` / `oklch(97% 0 0)` | Hairline round the gold dot the cursor shrinks to on a cell a step has already named |
+| `cell-cursor-mark` | `oklch(25% 0 0)` / `oklch(97% 0 0)` | Hairline round the gold dot the cursor shrinks to on a cell a step has already named. Never on the hint's own cell, which prints the deduction |
 | `dim-opacity` | `0.3` | A cell the current hint step does not name (ADR-0023). Its line ends up as the ink at this strength over `surface`, whatever its own fill |
 | `dim-mix` | derived | `dim-opacity` as a percentage, for `color-mix` |
-| `border-cage-dim` | derived | `border-cage` mixed `dim-mix` with `surface`: the colour a dimmed cage line comes out as. **Mixed, not faded.** A cell the step names keeps its fill, so fading the ink over it would land darker than its neighbours' lines and double where two lines meet at a corner |
-| `cell-inner-dim` | derived | The same for `cage-N-inner`. Set by the `.cage-N` class, not at `:root`: a custom property's `var()`s resolve where it is declared, so one at `:root` would look for `--cell-inner` there and find nothing |
+| `cell-inner-dim` | derived | `cage-N-inner` mixed `dim-mix` with `surface`: the colour a dimmed inner line comes out as, while a step owns the board. **Mixed, not faded.** A cell the step names keeps its fill, so fading the ink over it would land darker than its neighbours' lines and double where two lines meet at a corner. Cage lines have no dim form: they keep their weight through a step (`cell-states.md` §1). Set by the `.cage-N` class, not at `:root`: a custom property's `var()`s resolve where it is declared, so one at `:root` would look for `--cell-inner` there and find nothing |
 | `cell-content-inset` | derived | `border-cage-width + 3px` (5px). The content box of every cell, so a hint appearing cannot shift a digit. |
 
 While a step is open **every** grid line on the board goes to the dim ink, on named and

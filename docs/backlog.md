@@ -246,6 +246,19 @@ Queued 2026-05-17. Concrete improvement tasks — not yet scheduled into a phase
   now answers him at step 6 of 7: "In one cage, 4 can only go in D1, D2 and E2, and each of
   those touches E1. So E1 cannot be 4." The engine's reach is untouched, so grading is too.
 
+- **I17. ✅ The board carries the argument.** Done 2026-12-10. Three fixes from Jonas
+  reading the seven-step walkthrough I16 produced, recorded as amendments to
+  [ADR-0023](decisions/ADR-0023-hint-steps-dim-the-board.md) and
+  [ADR-0027](decisions/ADR-0027-the-fill-says-it-no-rings.md). Cage lines keep their
+  weight through a step: dimming them hid the one fact a locked-candidate sentence turns
+  on, which cage a cell is in ("Sorry, I missed that E1 was the other cage"). The cell the
+  hint is about never dims and loses the cursor's gold dot, since its note grid is the
+  record of the deduction and the player reads it on every step. And the steps before the
+  current one keep their notes: only the step being read wears its role fills, while the
+  earlier cells keep their candidates, strike what has gone, and go back to their cage. The
+  fills still belong to one step at a time, so the rejection of chain-style accumulation in
+  ADR-0023 still stands. `--border-cage-dim` is gone, unused.
+
 ---
 
 ## Play feedback, 2026-08-23

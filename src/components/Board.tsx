@@ -266,7 +266,12 @@ export function Board({
           const cellHintNotes = isHintCell ? hintNotes : null;
           const key = posKey(r, c);
           const overlay = cellOverlays?.get(key) ?? null;
-          const isDimmed = cellOverlays !== null && !cellOverlays.has(key);
+          // The cell the hint is about never dims. Its note grid is the
+          // running record of the deduction, so it has to stay readable
+          // on the steps that argue about somewhere else
+          // (ADR-0023, amended 2026-12-10).
+          const isDimmed =
+            cellOverlays !== null && !cellOverlays.has(key) && !isHintCell;
           // A step can put candidates in any cell it names, not just
           // the hint's own target cell (I13).
           const overlayNotes: HintNotes | null =
@@ -297,6 +302,7 @@ export function Board({
               ghostValue={overlay?.ghostValue ?? 0}
               notes={notes[r][c]}
               hintNotes={cellHintNotes ?? overlayNotes}
+              isHintSubject={cellHintNotes !== null}
               inStep={cellOverlays !== null}
               isRegionCell={regionCells?.cells.has(key) ?? false}
               regionSet={regionCells?.chip.get(key) ?? null}

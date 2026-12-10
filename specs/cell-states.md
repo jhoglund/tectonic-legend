@@ -35,6 +35,10 @@ instead, ringed in `--cell-cursor-mark` so it still reads on the amber assumptio
 What the step is saying about that cell is the reason the board is open; the cursor only
 has to be findable.
 
+**Not on the hint's own cell.** That cell prints the running record of the deduction, and
+it is the cell the player is reading on every step. A gold dot in the corner of it is one
+mark too many, and the cursor is findable again the moment the hint closes.
+
 The cursor's gold is one colour the player learns once, not a tint of whatever cage it
 lands on. In light mode it separates by saturation, since the cages are pale pastels and
 the luminance contrast is only 1.0 to 1.3:1; in dark mode it separates by lightness and
@@ -56,14 +60,28 @@ sits at least 3.1:1 from every cage.
 Dimming is a property of the board, not of the cell: while a stepped hint is open, every
 cell the step does not name is dimmed.
 
-**Every grid line on the board goes to the dim ink**, on named and unnamed cells alike:
-`--border-cage-dim` and `--cell-inner-dim`, the ink mixed with the board's background
-rather than faded over the cell's own fill. One weight of line everywhere, so the fills
-are the only thing left at full strength and a named cell is not fenced off by four
-darker sides.
+**Every inner line on the board goes to the dim ink**, on named and unnamed cells alike:
+`--cell-inner-dim`, the ink mixed with the board's background rather than faded over the
+cell's own fill. So a named cell is not fenced off by four darker sides.
+
+**Cage lines keep their weight.** A locked-candidate step argues across a cage boundary:
+"in one cage, 4 can only go in D1, D2 and E2, and each of those touches E1" only means
+anything if the player can see which cage each of those cells is in. Dimming the boundary
+hides the fact the sentence turns on. Jonas, reading that step: "Sorry, I missed that E1
+was the other cage."
+
+**The cell the hint is about never dims**, even on the steps that argue about somewhere
+else. Its note grid is the running record of the deduction, so it has to stay readable
+throughout.
+
+**The steps before the current one keep their notes.** Only the step being read wears its
+role fills; the cells of earlier steps keep the candidates they were shown with, strike
+the ones that have gone since, and go back to their cage colour. The argument accumulates
+on the board instead of the board forgetting each step as it leaves it.
 
 That is why a dimmed cell cannot simply fade whole, which is what it used to do: fading
-an already dim line would dim it twice and the grid would drop out from under the step.
+an already dim inner line would dim it twice and the grid would drop out from under the
+step.
 Instead a dimmed cell **mixes its fill down** by `--dim-mix` toward `--surface-board` and
 **fades its content** to `--dim-opacity`.
 

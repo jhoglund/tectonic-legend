@@ -103,13 +103,11 @@
 
   /* A cell the current hint step does not name fades to this (ADR-0023).
      Its fill is mixed down and its content faded; its grid lines are
-     left alone, because while a step is open every line on the board is
-     already drawn in the dim ink. One weight of line everywhere, so the
-     fills are the only thing at full strength and a named cell is not
-     fenced off by four darker sides. */
+     left alone, because while a step is open every inner line on the
+     board is already drawn in the dim ink, and the cage lines keep
+     their weight so the player can still see which cage a cell is in. */
   --dim-opacity: 0.3;
   --dim-mix: calc(var(--dim-opacity) * 100%);
-  --border-cage-dim: color-mix(in srgb, var(--border-cage) var(--dim-mix), var(--surface));
   /* --cell-inner-dim is per cage, with --cell-inner: a custom property's
      var()s resolve where it is declared, so one defined here would look
      for --cell-inner on :root and find nothing. */

@@ -66,6 +66,15 @@ content instead.
 - **The visual-spec artifact for `cell-states.md` is stale** (it draws rings) and is not
   linked from the spec any more.
 
+## Amended 2026-12-10
+
+The gold dot is not drawn on the cell the hint is about: that cell prints the deduction,
+and the dot was one mark too many on the one cell the player is reading. It still marks
+the cursor on any other cell a step has named. Dimming every grid line, decided here, is
+narrowed to the inner lines by the amendment to
+[ADR-0023](ADR-0023-hint-steps-dim-the-board.md) of the same date; `--border-cage-dim` is
+gone with it.
+
 ## Alternatives considered
 
 - **Keep the rings and recolour the selection ring** so it does not clash with the gold.

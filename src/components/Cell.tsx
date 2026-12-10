@@ -18,8 +18,13 @@ interface CellProps {
   ghostValue: number;
   notes: Set<number>;
   /** A deductive hint's candidate-note reasoning, drawn in this cell
-   *  (ADR-0015). Takes precedence over the value / player notes. */
+   *  (ADR-0015). Takes precedence over the value / player notes. Any
+   *  cell a step has named can carry notes, not only the hint's own. */
   hintNotes: HintNotes | null;
+  /** This cell is the one the hint is about, so its notes are the
+   *  deduction itself and take the hint subject's fill. A cell that
+   *  merely carries notes from an earlier step keeps its cage. */
+  isHintSubject: boolean;
   /** This cell belongs to a hint's constrained region (ADR-0016) — the
    *  Forced move's dominating cage. Drawn with a blue evidence ring. */
   isRegionCell: boolean;
@@ -189,6 +194,7 @@ export function Cell({
   ghostValue,
   notes,
   hintNotes,
+  isHintSubject,
   isRegionCell,
   regionSet,
   groupSize,
@@ -214,14 +220,19 @@ export function Cell({
   // reason the board is open, and the cursor only has to be findable.
   const roleFill = cellHighlight
     ? `var(--cell-${cellHighlight}-fill)`
-    : hintNotes
+    : isHintSubject && hintNotes
       ? hintSettledFill(hintNotes)
       : isRegionCell
         ? 'var(--hint-region-fill)'
         : null;
   const selectedFill = isSelected && !stateBgClass && !roleFill;
   // The cursor lost the fill to something louder but is still here.
-  const cursorMark = isSelected && !selectedFill && !stateBgClass;
+  // Not on the hint's own cell, though: that cell carries the running
+  // record of the deduction in its note grid, and a gold dot in the
+  // corner of it is one mark too many on the one cell the player is
+  // reading (ADR-0027, amended 2026-12-10).
+  const cursorMark =
+    isSelected && !selectedFill && !stateBgClass && !isHintSubject;
 
   // Background: hint / error and the cursor come from classes, a role
   // and the region from the tokens above, every other cell its cage.
@@ -251,14 +262,18 @@ export function Cell({
   // at a shared corner. `top`/`left` are always drawn; `bottom`/`right`
   // only on the board's edge cells (the outer frame).
   //
-  // While a step owns the board **every** line goes to the dim ink, on
-  // named and unnamed cells alike. One weight of line everywhere, so
-  // the fills are the only thing left at full strength and a named cell
-  // is not fenced off by sides darker than its neighbours'. That also
-  // means an unnamed cell can no longer fade whole: fading an already
-  // dim line would dim it twice and the grid would drop out from under
-  // the step. Its fill is mixed down and its content faded instead.
-  const cageLine = inStep ? 'var(--border-cage-dim)' : 'var(--border-cage)';
+  // While a step owns the board the inner lines go to the dim ink, on
+  // named and unnamed cells alike, so a named cell is not fenced off by
+  // sides darker than its neighbours'. **Cage lines keep their weight.**
+  // A locked-candidate step argues across a cage boundary ("in one cage,
+  // 4 can only go in D1, D2 and E2, and each of those touches E1"), and
+  // dimming the boundary hides the one fact the sentence turns on: which
+  // cage each cell is in (ADR-0023, amended 2026-12-10).
+  //
+  // An unnamed cell still cannot fade whole: fading an already dim inner
+  // line would dim it twice and the grid would drop out from under the
+  // step. Its fill is mixed down and its content faded instead.
+  const cageLine = 'var(--border-cage)';
   const innerLine = inStep ? 'var(--cell-inner-dim)' : 'var(--cell-inner)';
   const shadows: string[] = [];
   const cage: string[] = [];

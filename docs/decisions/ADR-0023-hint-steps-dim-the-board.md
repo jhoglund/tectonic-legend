@@ -118,6 +118,33 @@ visible, and changing them is not what this ADR is about.
 Both amendments are superseded by [ADR-0025](ADR-0025-one-ring-geometry.md), which gives
 all four rings one geometry and one stacking order instead of patching them one at a time.
 
+## Amended 2026-12-10: cage lines stay lit, the hint's cell never dims, notes accumulate
+
+Three changes, from Jonas reading the seven-step G2 walkthrough that
+[ADR-0028](ADR-0028-a-hint-shows-the-strikes-it-quotes.md) produced.
+
+**Cage lines keep their weight through a step.** Dimming every line on the board came in
+with [ADR-0027](ADR-0027-the-fill-says-it-no-rings.md), so that a named cell would not be
+fenced off by sides darker than its neighbours'. It also hid the cage boundaries, and a
+locked-candidate step argues across one: "in one cage, 4 can only go in D1, D2 and E2, and
+each of those touches E1" says nothing to a player who cannot see that E1 is in the other
+cage. Jonas, reading exactly that step: "Sorry, I missed that E1 was the other cage." The
+inner lines still dim, which is what the fencing problem was about.
+
+**The cell the hint is about never dims**, and it loses the cursor's gold dot. Its note
+grid is the running record of the deduction, so it is the one cell the player reads on
+every step, including the steps that argue about somewhere else. Dimming it to 0.3 made
+the record faint exactly when it was worth most, and a gold dot in its corner was one mark
+too many on it.
+
+**The steps before the current one keep their notes.** Only the step being read wears its
+role fills; the earlier cells keep the candidates they were shown with, strike the ones
+that have gone since, and go back to their cage colour. This is not the accumulation
+rejected below, which was accumulating the *fills*: that ends with the board lit
+everywhere and no step standing out. The fills still belong to one step at a time. What
+accumulates is the evidence, and with a seven-step argument the player should not have to
+hold six boards in their head to read the seventh.
+
 ## Alternatives considered
 
 - **Reuse `regions` (ADR-0016) for the group.** It already draws a set of cells with a

@@ -169,29 +169,52 @@ export function SolvingScreen({
 
   const cellOverlays = useMemo((): Map<string, CellOverlay> | null => {
     // A stepped elimination dims the board down to the cells the
-    // current step actually argues about (ADR-0023). Unlike the
-    // contradiction chain this does not accumulate: each step stands
-    // on its own, so the player reads one claim at a time.
+    // argument has reached (ADR-0023). Only the step being read wears
+    // its role fills; the cells of the steps before it keep their notes
+    // and go back to their cage, so the player can see what the
+    // walkthrough has settled so far instead of re-deriving it from a
+    // board that forgets each step as it leaves it
+    // (amended 2026-12-10).
     if (noteSteps) {
-      const step = noteSteps.steps[Math.min(chainStepIndex, noteSteps.steps.length - 1)];
-      if (!step || step.cells.length === 0) return null;
+      const upto = Math.min(chainStepIndex, noteSteps.steps.length - 1);
+      if (upto < 0) return null;
       const overlays = new Map<string, CellOverlay>();
-      for (const {
-        row,
-        col,
-        role,
-        ghost,
-        candidates,
-        crossedCandidates,
-      } of step.cells) {
-        overlays.set(posKey(row, col), {
-          highlight: STEP_HIGHLIGHT[role],
-          ghostValue: ghost ?? 0,
-          candidates: candidates ?? null,
-          crossedCandidates: crossedCandidates ?? null,
-        });
+      for (let i = 0; i <= upto; i++) {
+        const current = i === upto;
+        for (const {
+          row,
+          col,
+          role,
+          ghost,
+          candidates,
+          crossedCandidates,
+        } of noteSteps.steps[i].cells) {
+          const key = posKey(row, col);
+          const prev = overlays.get(key);
+          // A cell can carry notes in more than one step. It keeps every
+          // candidate it has been shown with, and strikes the ones that
+          // have gone since, whether a step struck them in so many words
+          // or a later step simply no longer lists them.
+          const present = new Set([
+            ...(prev?.candidates ?? []),
+            ...(candidates ?? []),
+          ]);
+          const crossed = new Set([
+            ...(prev?.crossedCandidates ?? []),
+            ...(crossedCandidates ?? []),
+          ]);
+          if (candidates) {
+            for (const v of present) if (!candidates.includes(v)) crossed.add(v);
+          }
+          overlays.set(key, {
+            highlight: current ? STEP_HIGHLIGHT[role] : null,
+            ghostValue: ghost ?? prev?.ghostValue ?? 0,
+            candidates: present.size > 0 ? [...present].sort((a, b) => a - b) : null,
+            crossedCandidates: crossed.size > 0 ? [...crossed].sort((a, b) => a - b) : null,
+          });
+        }
       }
-      return overlays;
+      return overlays.size > 0 ? overlays : null;
     }
     if (!chain || chainLength === 0) return null;
     const overlays = new Map<string, CellOverlay>();
