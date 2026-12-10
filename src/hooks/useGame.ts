@@ -108,27 +108,18 @@ export function useGame(
     return true;
   }, []);
 
-  const loadFromUrl = useCallback(() => {
-    const hash = window.location.hash.replace(/^#/, '');
-    if (!hash) return false;
-    const loaded = loadEncodedState(hash);
-    if (!loaded) return false;
-
-    window.history.replaceState(null, '', window.location.pathname);
-    return true;
-  }, [loadEncodedState]);
-
-  // Mount-only bootstrap. Listing initial / loadFromUrl / startNewGame as deps
-  // would restart the game whenever the caller passes a new `initial` object,
+  // Mount-only bootstrap. Listing initial / startNewGame as deps would
+  // restart the game whenever the caller passes a new `initial` object,
   // which is the opposite of what this effect is for.
   // biome-ignore lint/correctness/useExhaustiveDependencies: mount-only, see above
   useEffect(() => {
     // Mount bootstrap, deferred to a macrotask so it doesn't call
     // setState synchronously within the effect (which would cascade an
-    // extra render). loadFromUrl() restores a shared-link game;
-    // otherwise generate a fresh Easy 5x5.
+    // extra render). A shared link arrives as `resumeEncodedState` like
+    // any other saved game, read off the location by HomeTab; this hook
+    // does not touch the URL. Otherwise generate a fresh Easy 5x5.
     const t = setTimeout(() => {
-      if (!loadFromUrl() && !(initial?.resumeEncodedState && loadEncodedState(initial.resumeEncodedState))) {
+      if (!(initial?.resumeEncodedState && loadEncodedState(initial.resumeEncodedState))) {
         startNewGame(
           initial?.difficulty ?? 'easy',
           initial?.gridSize ?? '5x5',

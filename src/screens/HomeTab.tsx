@@ -9,6 +9,7 @@ import { useProfile } from '../lib/profileContext';
 import { analytics } from '../lib/analytics';
 import { dailyPuzzleSpec } from '../lib/daily';
 import { checkReentry } from '../lib/lastSeen';
+import { sharedPuzzleFromHash } from '../lib/sharedLink';
 import {
   type UnresolvedPuzzle,
   createUnresolvedPuzzleId,
@@ -41,9 +42,29 @@ interface ActiveGame {
  */
 export function HomeTab({ newPuzzleNonce, onOpenSettings }: HomeTabProps) {
   const { profile, celebrateStage } = useProfile();
-  const [view, setView] = useState<'landing' | 'playing' | 'unresolved'>('landing');
+  // A shared puzzle link opens the board instead of the landing screen.
+  // The hash holds the whole game state (`getShareUrl` in useGame), and
+  // this is the only route it has in: nothing else in the app reads the
+  // location. Read once, before the first paint, so the player never
+  // sees Home flash past. A Newcomer is left alone with the tutorial
+  // and keeps the hash, so the link still works once they are through.
+  const [shared] = useState<ActiveGame | null>(() => {
+    if (profile.stage === 0) return null;
+    const puzzle = sharedPuzzleFromHash(window.location.hash);
+    if (!puzzle) return null;
+    return {
+      id: createUnresolvedPuzzleId(),
+      difficulty: puzzle.difficulty,
+      gridSize: puzzle.gridSize,
+      resumeEncodedState: puzzle.encodedState,
+      isDaily: false,
+    };
+  });
+  const [view, setView] = useState<'landing' | 'playing' | 'unresolved'>(
+    shared ? 'playing' : 'landing',
+  );
   const [pickerOpen, setPickerOpen] = useState(false);
-  const [game, setGame] = useState<ActiveGame | null>(null);
+  const [game, setGame] = useState<ActiveGame | null>(shared);
   const [unresolvedPuzzles, setUnresolvedPuzzles] = useState(() =>
     listUnresolvedPuzzles(),
   );
@@ -51,6 +72,19 @@ export function HomeTab({ newPuzzleNonce, onOpenSettings }: HomeTabProps) {
   const [gameKey, setGameKey] = useState(0);
   // Days since the last visit — stamped once on mount (backlog item 16).
   const [reentryDays] = useState(checkReentry);
+
+  useEffect(() => {
+    if (!shared) return;
+    analytics.puzzleStarted(shared.difficulty, shared.gridSize);
+    // Take the hash out of the location once the board has it. Leaving
+    // it there would reopen this puzzle on every reload, over whatever
+    // the player had moved on to.
+    window.history.replaceState(
+      null,
+      '',
+      window.location.pathname + window.location.search,
+    );
+  }, [shared]);
 
   useEffect(() => {
     if (newPuzzleNonce === 0 || profile.stage === 0) return;

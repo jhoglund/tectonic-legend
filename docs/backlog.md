@@ -259,6 +259,18 @@ Queued 2026-05-17. Concrete improvement tasks — not yet scheduled into a phase
   fills still belong to one step at a time, so the rejection of chain-style accumulation in
   ADR-0023 still stands. `--border-cage-dim` is gone, unused.
 
+- **I18. ✅ A shared puzzle link opens the board.** Done 2026-12-10. `getShareUrl` has
+  always written the whole game state into the location hash, and the DEV copy-link button
+  hands it out, but nothing opened it: `useGame` read the hash in its own mount effect,
+  which only runs once a board is already on screen, so a pasted link landed on Home and
+  the hash was dropped. Reading the location belongs to the screen that owns navigation, so
+  `HomeTab` now takes it before the first paint and starts the board with it, exactly as it
+  resumes a saved game. The hash is cleared once the board has it, or a reload would reopen
+  that puzzle over whatever the player had moved on to. An unreadable hash is left alone and
+  lands on Home, and a Newcomer keeps the hash so the link still works after the tutorial.
+  `sharedPuzzleFromHash` is pure and unit-tested; `useGame` no longer touches the URL.
+  Playing a link saves it as a new unfinished puzzle, since a link carries no id.
+
 ---
 
 ## Play feedback, 2026-08-23
