@@ -42,15 +42,15 @@
 
   /* --- Hint chain (RESERVED — solving's contradiction stepper) - */
   --cell-assumption: #f59e0b;    /* "what if this cell is X?" */
-  --cell-deduction: #3b82f6;     /* logical consequence */
+  --cell-deduction: #5b71f0;     /* logical consequence */
   --cell-contradiction: #dc2626; /* proves the assumption wrong */
   --cell-conclusion: #10b981;    /* the proven move */
 
   /* Value-set chip — a hint's constrained region of empty cells
      (ADR-0016). A faint tint of the deduction blue; the digit ink is
      --cell-deduction itself. */
-  --hint-region-fill: #eef4fe;
-  --hint-region-line: #c2d8f7;
+  --hint-region-fill: #f0f3fe;
+  --hint-region-line: #cad5f7;
 
   /* --- Status ------------------------------------------------- */
   --success: #10b981;
@@ -82,7 +82,7 @@
      role wears five different faces across a board and stops reading as
      one thing. The cage is what is given up for that, and during a step
      the role is the louder fact. */
-  --cell-role-mix: 34%;
+  --cell-role-mix: 39%;
   --cell-assumption-fill:    color-mix(in oklab, var(--cell-assumption)    var(--cell-role-mix), var(--surface-board));
   --cell-deduction-fill:     color-mix(in oklab, var(--cell-deduction)     var(--cell-role-mix), var(--surface-board));
   --cell-contradiction-fill: color-mix(in oklab, var(--cell-contradiction) var(--cell-role-mix), var(--surface-board));
@@ -108,6 +108,13 @@
      their weight so the player can still see which cage a cell is in. */
   --dim-opacity: 0.3;
   --dim-mix: calc(var(--dim-opacity) * 100%);
+  /* While a step owns the board, every cell that wears its cage keeps
+     only this much of that colour (ADR-0029). The four role fills and
+     the five cage pastels share their hues, so a lit cage cell next to
+     a role fill of the same hue says the same thing twice; the cages
+     step back for the length of the step and come straight back. The
+     cage lines keep their weight, so cage shape still reads. */
+  --cage-step-mix: 40%;
   /* --cell-inner-dim is per cage, with --cell-inner: a custom property's
      var()s resolve where it is declared, so one defined here would look
      for --cell-inner on :root and find nothing. */
@@ -235,7 +242,7 @@
 
     /* Hint chain — lightened ~15% for contrast on a dark board */
     --cell-assumption: #fbbf24;
-    --cell-deduction: #60a5fa;
+    --cell-deduction: #849dff;
     --cell-contradiction: #f87171;
     --cell-conclusion: #34d399;
 
@@ -252,8 +259,8 @@
     --cell-cursor-mark: oklch(97% 0 0);
 
     /* Value-set chip — a dark-blue tint behind the deduction ink */
-    --hint-region-fill: #1e2a44;
-    --hint-region-line: #38507e;
+    --hint-region-fill: #222944;
+    --hint-region-line: #414d7e;
 
     /* Status */
     --success: #34d399;

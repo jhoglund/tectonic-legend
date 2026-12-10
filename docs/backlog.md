@@ -271,6 +271,16 @@ Queued 2026-05-17. Concrete improvement tasks — not yet scheduled into a phase
   `sharedPuzzleFromHash` is pure and unit-tested; `useGame` no longer touches the URL.
   Playing a link saves it as a new unfinished puzzle, since a link carries no id.
 
+- **I19. ✅ Role fills clear the cage palette.** Done 2026-12-10. Jonas: "The blue hint
+  background is too close to the cage blue background." In oklab the deduction fill was
+  0.027 from `cage-3`, and the conclusion fill 0.019 from `cage-4`, where the two closest
+  cage colours sit 0.054 apart. Same hues, same lightness, only chroma between them. Fixed
+  on three axes at once rather than one hard: `--cell-role-mix` 34% → 39%, the deduction
+  blue swung from hue 258 to 272 (`#5b71f0` / `#849dff`, with the region tints following
+  it), and a new `--cage-step-mix` that takes the cages back to 40% of their colour while a
+  step is open. Worst role-to-cage distance is now 0.083 light and 0.146 dark. ADR-0029;
+  the settings came off a tuner Jonas drove himself.
+
 ---
 
 ## Play feedback, 2026-08-23

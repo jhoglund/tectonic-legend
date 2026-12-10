@@ -238,13 +238,21 @@ export function Cell({
   // and the region from the tokens above, every other cell its cage.
   const ownFill =
     stateBgClass || selectedFill ? undefined : (roleFill ?? 'var(--cell-fill)');
+  // A cage pastel and a role fill of the same hue say the same thing
+  // twice, so while a step owns the board every cell still wearing its
+  // cage steps back toward the board (ADR-0029). A role fill, the
+  // region tint and the state classes keep their colour.
+  const stepFill =
+    inStep && ownFill && !roleFill
+      ? `color-mix(in oklab, ${ownFill} var(--cage-step-mix), var(--surface-board))`
+      : ownFill;
   // A cell the step does not name mixes its fill down toward the board
   // rather than fading, so its grid lines keep the one dim weight every
   // other line on the board already has.
   const background =
-    isDimmed && ownFill
-      ? `color-mix(in srgb, ${ownFill} var(--dim-mix), var(--surface-board))`
-      : ownFill;
+    isDimmed && stepFill
+      ? `color-mix(in srgb, ${stepFill} var(--dim-mix), var(--surface-board))`
+      : stepFill;
 
   // Value ink — error red and the cursor come from classes; on a role
   // fill the ink has to clear four different colours, so it is its own

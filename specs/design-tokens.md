@@ -86,19 +86,22 @@ success criteria.
 
 | Token | Value | Usage |
 |-------|-------|-------|
-| `cell-role-mix` | `34%` | How much of a step role's colour goes into its fill |
+| `cell-role-mix` | `39%` | How much of a step role's colour goes into its fill. Deep enough that every role fill clears the nearest cage pastel by more than the two closest cages clear each other (ADR-0029) |
 | `cell-<role>-fill` | derived | The four role colours (`cell-assumption`, `cell-deduction`, `cell-contradiction`, `cell-conclusion`) each mixed `cell-role-mix` into **`surface-board`**, not into the cage. Mixed into the cage, one role would wear five faces across a board and stop reading as one thing |
 | `cell-role-ink` | `oklch(22% 0 0)` / `oklch(96% 0 0)` | Value ink that clears all four role fills |
 | `cell-cursor` | `#fbd24e` / `oklch(64% 0.12 85)` | The cursor's fill, the same gold on every cage. Light mode separates by saturation (the cages are pale pastels, so luminance contrast is only 1.0-1.3:1); dark mode separates by lightness and is at least 3.1:1 from every cage |
 | `cell-cursor-ink` | `oklch(28% 0.06 80)` / `oklch(25% 0.05 85)` | Value ink on the cursor's fill |
 | `cell-cursor-mark` | `oklch(25% 0 0)` / `oklch(97% 0 0)` | Hairline round the gold dot the cursor shrinks to on a cell a step has already named. Never on the hint's own cell, which prints the deduction |
+| `cage-step-mix` | `40%` | How much of its own colour a cell still wearing its cage keeps while a step owns the board (ADR-0029). The role fills and the cage pastels share their hues, so a lit cage beside a role fill of the same hue says the same thing twice. Cage lines keep their weight, so cage shape still reads |
 | `dim-opacity` | `0.3` | A cell the current hint step does not name (ADR-0023). Its line ends up as the ink at this strength over `surface`, whatever its own fill |
 | `dim-mix` | derived | `dim-opacity` as a percentage, for `color-mix` |
 | `cell-inner-dim` | derived | `cage-N-inner` mixed `dim-mix` with `surface`: the colour a dimmed inner line comes out as, while a step owns the board. **Mixed, not faded.** A cell the step names keeps its fill, so fading the ink over it would land darker than its neighbours' lines and double where two lines meet at a corner. Cage lines have no dim form: they keep their weight through a step (`cell-states.md` §1). Set by the `.cage-N` class, not at `:root`: a custom property's `var()`s resolve where it is declared, so one at `:root` would look for `--cell-inner` there and find nothing |
 | `cell-content-inset` | derived | `border-cage-width + 3px` (5px). The content box of every cell, so a hint appearing cannot shift a digit. |
 
 While a step is open **every** grid line on the board goes to the dim ink, on named and
-unnamed cells alike, so the fills are the only thing left at full strength. A cell the
+unnamed cells alike, so the fills are the only thing left at full strength. The cage
+fills step back too, by `cage-step-mix`, so the only strong colour on the board is a
+role's. A cell the
 step does not name therefore cannot fade whole, which would dim an already dim line
 twice: it mixes its fill down by `dim-mix` and fades its content instead.
 
@@ -147,7 +150,7 @@ Used by `Cell.tsx` overlay rings. Semantic; do not substitute.
 | Token | Value (light) | Used for |
 |-------|---------------|----------|
 | `cell-assumption` | `#f59e0b` (amber-500) | "What if this cell is X?" — the hypothesis under test |
-| `cell-deduction` | `#3b82f6` (blue-500) | Logical consequence of the assumption |
+| `cell-deduction` | `#5b71f0` | Logical consequence of the assumption. Swung off the blue cage's hue (256) to 272, so the fill and the cage are not the same colour at two strengths (ADR-0029) |
 | `cell-contradiction` | `#dc2626` (red-600) | The cell that proves the assumption wrong |
 | `cell-conclusion` | `#10b981` (emerald-500) | The final, proven move |
 
@@ -157,8 +160,8 @@ Dark mode lightens each by ~15% to maintain contrast on a dark board.
 
 | Token | Light | Dark | Used for |
 |-------|-------|------|----------|
-| `hint-region-fill` | `#eef4fe` | `#1e2a44` | Background of the value-set chip — a faint tint of the deduction blue |
-| `hint-region-line` | `#c2d8f7` | `#38507e` | Border of the value-set chip |
+| `hint-region-fill` | `#f0f3fe` | `#222944` | Background of the value-set chip, a faint tint of the deduction blue |
+| `hint-region-line` | `#cad5f7` | `#414d7e` | Border of the value-set chip |
 
 A Forced move's dominating cage is drawn as a **value-set chip** — a single horizontal row of digits on the `hint-region` pill, digits inked in `cell-deduction`. Deliberately unlike the 3-column candidate-note grid (§2), so "this empty region holds these values" never reads as a player's pencil marks. The region's cells are ringed in `cell-deduction`.
 

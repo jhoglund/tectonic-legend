@@ -70,6 +70,14 @@ anything if the player can see which cage each of those cells is in. Dimming the
 hides the fact the sentence turns on. Jonas, reading that step: "Sorry, I missed that E1
 was the other cage."
 
+**The cage fills step back.** Every cell still wearing its cage keeps only
+`--cage-step-mix` (40%) of its colour for the length of the step. The four role fills and
+the five cage pastels share their hues, so a lit cage next to a role fill of the same hue
+says the same thing twice: before this, the deduction fill sat 0.027 from the blue cage
+in oklab, where the two closest cage colours are 0.054 apart. The lines carry cage shape
+while the fills are quiet, and the pastels come back the moment the hint closes
+(ADR-0029).
+
 **The cell the hint is about never dims**, even on the steps that argue about somewhere
 else. Its note grid is the running record of the deduction, so it has to stay readable
 throughout.

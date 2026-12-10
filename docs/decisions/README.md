@@ -64,3 +64,4 @@ The decision itself. 1–3 sentences.
 | [0026](ADR-0026-ring-is-an-outline-measured-from-the-line.md) | A ring is the outline of its region, measured from the grid line | Superseded by ADR-0027 |
 | [0027](ADR-0027-the-fill-says-it-no-rings.md) | The fill says it. The board draws no rings | Accepted |
 | [0028](ADR-0028-a-hint-shows-the-strikes-it-quotes.md) | A hint shows every strike it quotes | Accepted |
+| [0029](ADR-0029-role-fills-clear-the-cage-palette.md) | A role fill has to clear the cage palette by more than the cages clear each other | Accepted |
