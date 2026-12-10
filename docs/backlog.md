@@ -233,6 +233,19 @@ Queued 2026-05-17. Concrete improvement tasks — not yet scheduled into a phase
   two was no cursor at all; it is now at least 3.12:1 from every cage. The visual-spec
   artifact for `cell-states.md` draws rings and is stale.
 
+- **I16. ✅ A hint shows the strikes it quotes.** Done 2026-12-10.
+  [ADR-0028](decisions/ADR-0028-a-hint-shows-the-strikes-it-quotes.md) records it. Jonas,
+  mid-game at Expert: "I don't get this hint. Why can't 3 go into E1?" Nothing ruled 3 out
+  of E1; 3 was the answer there. The open hint settled G2, and its last step said "4 can
+  only go in F1 and G3" about a cage he could see four homes for 4 in. `findDeductiveHint`
+  strikes candidates cumulatively and each technique wrote its sentence from the narrowed
+  copy, while `elimSteps` showed only the strikes that landed on the hint's own cell, so
+  the strikes that made the sentence true never reached him. Every elimination now declares
+  the candidates its sentence reads, the walkthrough plays the whole argument in order, and
+  a strike away from the target crosses its value in that cell's own note grid. His board
+  now answers him at step 6 of 7: "In one cage, 4 can only go in D1, D2 and E2, and each of
+  those touches E1. So E1 cannot be 4." The engine's reach is untouched, so grading is too.
+
 ---
 
 ## Play feedback, 2026-08-23

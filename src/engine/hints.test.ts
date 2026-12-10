@@ -6,6 +6,7 @@ import {
   trimStepsToContradiction,
   explainWhyNot,
 } from './hints';
+import { decodeState } from './urlCodec';
 import type { PuzzleLayout, Group, Position } from './types';
 
 /**
@@ -312,6 +313,7 @@ describe('connected groups (cross-cage, solving-techniques §6a)', () => {
     // The board dims to these cells, so a step without them would dim
     // the whole board (ADR-0023).
     let checked = 0;
+    let prerequisites = 0;
     for (let seed = 1001; seed <= 1006; seed++) {
       const puzzle = generatePuzzle(5, 5, 'expert', seed);
       const grid = puzzle.clues.map((row) => [...row]);
@@ -320,22 +322,82 @@ describe('connected groups (cross-cage, solving-techniques §6a)', () => {
         const hint = findHint(grid, puzzle.layout);
         if (!hint || hint.value === 0) break;
         if (hint.notes?.kind === 'steps') {
-          for (const frame of hint.notes.steps) {
+          const frames = hint.notes.steps;
+          frames.forEach((frame, i) => {
             const targets = frame.cells.filter((c) => c.role === 'target');
-            expect(targets).toEqual([
-              { row: hint.row, col: hint.col, role: 'target' },
-            ]);
-            // One ring per cell, or two would fight over the same cell.
+            expect(targets).toHaveLength(1);
+            const [target] = targets;
+            const onHintCell =
+              target.row === hint.row && target.col === hint.col;
+            if (onHintCell) {
+              // The hint's own cell is the one whose note grid the step
+              // crosses, so it carries no per-cell crossing.
+              expect(target.crossedCandidates).toBeUndefined();
+            } else {
+              // A prerequisite step settles another cell: it must cross
+              // the candidate there and leave the hint cell's grid alone
+              // (I16), and it can never be the step that concludes.
+              expect(target.crossedCandidates).toHaveLength(1);
+              expect(target.candidates).toContain(
+                target.crossedCandidates![0],
+              );
+              expect(frame.crossed).toEqual([]);
+              expect(i).toBeLessThan(frames.length - 1);
+              prerequisites++;
+            }
+            // One fill per cell, or two would fight over the same cell.
             const keys = frame.cells.map((c) => `${c.row},${c.col}`);
             expect(new Set(keys).size).toBe(keys.length);
             checked++;
-          }
+          });
+          // The walkthrough ends on the cell the hint places.
+          const lastCells = frames[frames.length - 1].cells;
+          expect(lastCells).toContainEqual(
+            expect.objectContaining({
+              row: hint.row,
+              col: hint.col,
+              role: 'target',
+            }),
+          );
         }
         grid[hint.row][hint.col] = hint.value;
         if (grid.every((row) => row.every((v) => v !== 0))) break;
       }
     }
     expect(checked).toBeGreaterThan(0);
+    expect(prerequisites).toBeGreaterThan(0);
+  });
+
+  it('shows the strikes a late sentence quotes, before it quotes them', () => {
+    // The G2 board Jonas got stuck on, 2026-12-10. Its last step says
+    // "4 can only go in F1 and G3" about the cage E1/F1/F2/F3/G3, which
+    // is true only once 4 has gone from E1 and F3. Before I16 the
+    // walkthrough jumped straight to that sentence, so the player was
+    // looking at a cage with four homes for 4 (ADR-0028).
+    const state = decodeState(
+      'HgggKSGGBggAYAEFElQgC2w20IgGEBiAFtUGFBAwkIEiBtIISGAAgAgYKDBsgJOJEi1Ig' +
+        'SEGBhgQMkjC04SOCVhhYIWKGCBokMCTtsogKKFhAQYYSWttooQEEAgoYWIBCgQgaEGgh' +
+        'AYQIChAoIEEBAg',
+    );
+    expect(state).not.toBeNull();
+    const hint = findHint(state!.grid, state!.puzzle.layout);
+    expect(hint).not.toBeNull();
+    expect([hint!.row, hint!.col, hint!.value]).toEqual([1, 6, 3]);
+    expect(hint!.notes?.kind).toBe('steps');
+    const notes = hint!.notes;
+    const steps = notes && notes.kind === 'steps' ? notes.steps : [];
+    const reasons = steps.map((s) => s.reason);
+
+    const concludes = reasons.findIndex((r) =>
+      r.includes('4 can only go in F1 and G3'),
+    );
+    expect(concludes).toBe(reasons.length - 1);
+    const losesE1 = reasons.findIndex((r) => r.includes('E1 cannot be 4'));
+    const losesF3 = reasons.findIndex((r) => r.includes('F3 cannot be 4'));
+    expect(losesE1).toBeGreaterThanOrEqual(0);
+    expect(losesF3).toBeGreaterThanOrEqual(0);
+    expect(losesE1).toBeLessThan(concludes);
+    expect(losesF3).toBeLessThan(concludes);
   });
 
   it('only groups a cell with cells it truly sees', () => {

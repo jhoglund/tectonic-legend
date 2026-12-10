@@ -175,6 +175,14 @@ The common, recognisable case is `|S| = 2`: `V` is confined to two "sibling" cel
 
 This is the cross-cage counterpart of domination: §4 uses a *whole cage* to exclude values; §7 uses the *confined locations of one value*.
 
+**"Only land in" is a claim about the whole cage.** `findDeductiveHint` strikes candidates
+cumulatively, so by the time this sentence is written the set `S` may be small only because
+earlier strikes emptied the cage's other cells. The sentence is then true of the narrowed
+position and false of the board the player is looking at. So every elimination declares
+what its sentence reads (`Elimination.reads`), and a hint plays the strikes it quotes
+before it quotes them ([ADR-0028](../docs/decisions/ADR-0028-a-hint-shows-the-strikes-it-quotes.md)).
+The same holds for the hidden subset of §6 and the partial case of §6a.
+
 ---
 
 ## 8. Flip-flop / equality (advanced)
@@ -220,6 +228,8 @@ Mapping (accepted, as built):
 | `contradiction-chain` | unchanged — the trial fallback |
 
 This keeps the profile schema and the five chips stable. `findDeductiveHint` runs a candidate-elimination loop (§6–§7) and surfaces a hint the instant a strike pins a cell or a value; multi-step deductive chains that never pin anything are still left to the contradiction fallback. `pair-elimination` moves are not yet self-credited by `classifyMove` — a noted follow-up.
+
+**The walkthrough is the whole argument** (ADR-0028). It replays every strike the placement rests on, not just the strikes that landed on the cell it solves. A strike on another cell crosses its value in that cell's own note grid and leaves the target's grid alone; a strike on the target cell crosses there, as before. The chain is found by walking `Elimination.reads` backwards from the strikes on the target, so it carries what the sentences quote and nothing else. Measured on three expert boards: 2 to 4 steps typically, 7 at worst.
 
 ---
 

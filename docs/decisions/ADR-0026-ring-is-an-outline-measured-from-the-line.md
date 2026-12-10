@@ -1,8 +1,9 @@
 # ADR-0026: A ring is the outline of its region, measured from the grid line
 
 **Date:** 2026-12-04
-**Status:** Accepted, supersedes the geometry in
-[ADR-0025](ADR-0025-one-ring-geometry.md)
+**Status:** Superseded by
+[ADR-0027](ADR-0027-the-fill-says-it-no-rings.md), which drops the rings this ADR
+draws. It supersedes the geometry in [ADR-0025](ADR-0025-one-ring-geometry.md)
 **Source:** [`specs/cell-states.md`](../../specs/cell-states.md)
 
 ## Context

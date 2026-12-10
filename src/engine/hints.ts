@@ -47,6 +47,11 @@ export interface HintStepCell {
   role: 'target' | 'support' | 'blocker' | 'conflict';
   ghost?: number;
   candidates?: number[];
+  /** Candidates this step strikes off *this* cell, drawn struck through
+   *  in its own note grid. Only a prerequisite step uses it: the step
+   *  argues about a cell other than the hint's target, so the crossing
+   *  cannot go in the target's grid (I16). */
+  crossedCandidates?: number[];
 }
 
 /** One frame of a stepped walkthrough: what it strikes off the target
@@ -325,6 +330,17 @@ interface Elimination {
   value: number;
   detail: string;
   cells: HintStepCell[];
+  /** The candidate sets `detail` quantifies over: every cell whose
+   *  candidates the sentence reads, and which values of that cell
+   *  matter to it (all of them when `values` is absent).
+   *
+   *  The loop below strikes candidates cumulatively, so a late sentence
+   *  such as "4 can only go in F1 and G3" can be true of the narrowed
+   *  position and plainly false of the board the player sees. Walking
+   *  `reads` finds the earlier strikes that narrowed it, so the hint can
+   *  show them first instead of asking the player to take the sentence
+   *  on trust (I16). */
+  reads: { row: number; col: number; values?: number[] }[];
 }
 
 /**
@@ -457,6 +473,9 @@ function nakedSubsetElimination(
               value: v,
               detail: `Cells ${nameList(names)} can only hold ${nameList(vals)} between them.`,
               cells: stepCells({ row, col }, combo, [], cands),
+              // Any value leaving a combo cell is what made the union
+              // small enough to claim.
+              reads: combo.map(({ row: r, col: c }) => ({ row: r, col: c })),
             };
           }
         }
@@ -514,6 +533,13 @@ function hiddenSubsetElimination(
               value: v,
               detail: `In one cage, ${nameList(vals)} can only go in cells ${nameList(names)}.`,
               cells: stepCells({ row: r, col: c }, members, [], cands),
+              // The claim quantifies over the whole cage: it holds only
+              // because no other open cell can take one of these values.
+              reads: open.map(({ row: rr, col: cc }) => ({
+                row: rr,
+                col: cc,
+                values: combo,
+              })),
             };
           }
         }
@@ -645,6 +671,17 @@ function connectedGroupElimination(
               `${orList(homeNames)}, and ${cellLabel(target.row, target.col)} ` +
               `touches ${touches}.`,
             cells: stepCells(target, combo, [], cands),
+            // The group's own candidates carry the first half of the
+            // sentence; the cells outside the target's reach carry the
+            // "can only be in" half.
+            reads: [
+              ...combo.map(({ row: r, col: c }) => ({ row: r, col: c })),
+              ...disconnected.map(({ row: r, col: c }) => ({
+                row: r,
+                col: c,
+                values: [...union],
+              })),
+            ],
           };
         }
       }
@@ -684,6 +721,12 @@ function lockedCandidateElimination(
           value: v,
           detail: `In one cage, ${v} can only go in ${nameList(names)}, and each of those touches ${cellLabel(nr, nc)}.`,
           cells: stepCells({ row: nr, col: nc }, spots, [], cands),
+          // "Only go in" is a claim about every open cell of the cage,
+          // so every strike that took this value off one of them is part
+          // of the argument.
+          reads: group.cells
+            .filter(({ row, col }) => grid[row][col] === 0)
+            .map(({ row, col }) => ({ row, col, values: [v] })),
         };
       }
     }
@@ -692,15 +735,52 @@ function lockedCandidateElimination(
 }
 
 /**
+ * The strikes a set of shown strikes rests on, transitively: an earlier
+ * strike counts when it took a value off a cell one of their sentences
+ * quantifies over (`Elimination.reads`).
+ *
+ * A sentence is only followable when the board backs it, so a hint has
+ * to show these before the strike that quotes them. Returns log indices
+ * in chronological order, the shown strikes included.
+ */
+function strikeArgument(log: Elimination[], shown: number[]): number[] {
+  const need = new Set(shown);
+  const queue = [...shown];
+  while (queue.length > 0) {
+    const i = queue.pop()!;
+    for (let j = i - 1; j >= 0; j--) {
+      if (need.has(j)) continue;
+      const earlier = log[j];
+      const quoted = log[i].reads.some(
+        ({ row, col, values }) =>
+          row === earlier.row &&
+          col === earlier.col &&
+          (values === undefined || values.includes(earlier.value)),
+      );
+      if (!quoted) continue;
+      need.add(j);
+      queue.push(j);
+    }
+  }
+  return [...need].sort((a, b) => a - b);
+}
+
+/**
  * A `steps` notes script for a pair-elimination placement — replays the
- * eliminations that landed on cell (tr,tc), one step at a time, ending
- * on `placed` (specs/solving-techniques.md §7, ADR-0015).
+ * argument that landed on cell (tr,tc), one strike at a time, ending on
+ * `placed` (specs/solving-techniques.md §7, ADR-0015).
+ *
+ * `shown` is the whole argument, not just the strikes on the target: a
+ * strike on another cell crosses its value in *that* cell's note grid
+ * and leaves the target's grid alone, because what it settles is that
+ * other cell (I16).
  */
 function elimSteps(
   grid: number[][],
   layout: PuzzleLayout,
   candidates: Set<number>[][],
   log: Elimination[],
+  shown: number[],
   tr: number,
   tc: number,
   placed: number,
@@ -733,18 +813,39 @@ function elimSteps(
     });
   }
 
-  // One step per strike that landed on the target cell, in order.
-  const hits = log.filter((s) => s.row === tr && s.col === tc);
-  hits.forEach((s, i) => {
-    const last = i === hits.length - 1;
+  // One step per strike of the argument, in the order it was made. The
+  // log is replayed in full so every strike can show the cell it lands
+  // on as it stood one strike earlier.
+  const live = candidates.map((row) => row.map((set) => new Set(set)));
+  const inArgument = new Set(shown);
+  const last = shown[shown.length - 1];
+  for (let i = 0; i < log.length; i++) {
+    const s = log[i];
+    const before = [...live[s.row][s.col]].sort((a, b) => a - b);
+    live[s.row][s.col].delete(s.value);
+    if (!inArgument.has(i)) continue;
+
+    const onTarget = s.row === tr && s.col === tc;
+    // A strike away from the target draws its own crossing, so the
+    // player sees the candidate go where the sentence says it goes.
+    const cells = onTarget
+      ? s.cells
+      : s.cells.map((cell) =>
+          cell.row === s.row && cell.col === s.col
+            ? { ...cell, candidates: before, crossedCandidates: [s.value] }
+            : cell,
+        );
     steps.push({
-      crossed: [s.value],
-      reason: last
-        ? `${s.detail} That leaves ${cellLabel(tr, tc)} with only ${placed}.`
-        : s.detail,
-      cells: s.cells,
+      crossed: onTarget ? [s.value] : [],
+      reason:
+        i === last
+          ? `${s.detail} That leaves ${cellLabel(tr, tc)} with only ${placed}.`
+          : onTarget
+            ? s.detail
+            : `${s.detail} So ${cellLabel(s.row, s.col)} cannot be ${s.value}.`,
+      cells,
     });
-  });
+  }
 
   return { kind: 'steps', cageSize, steps, survivor: placed };
 }
@@ -785,13 +886,28 @@ function findDeductiveHint(
     // The struck cell may now be a naked single.
     if (cands[row][col].size === 1) {
       const placed = [...cands[row][col]][0];
+      // Everything the strikes on this cell quote, in the order it was
+      // argued: the sentences the player is shown, nothing left on
+      // trust (I16).
+      const hits = log
+        .map((_, i) => i)
+        .filter((i) => log[i].row === row && log[i].col === col);
       return {
         row,
         col,
         value: placed,
         reason: `${detail} That leaves ${cellLabel(row, col)} with only ${placed}.`,
         type: 'pair_elimination',
-        notes: elimSteps(grid, layout, candidates, log, row, col, placed),
+        notes: elimSteps(
+          grid,
+          layout,
+          candidates,
+          log,
+          strikeArgument(log, hits),
+          row,
+          col,
+          placed,
+        ),
       };
     }
 
@@ -803,11 +919,26 @@ function findDeductiveHint(
       );
       if (homes.length === 0) return null; // inconsistent — leave it be
       if (homes.length === 1) {
+        // This placement has no stepper to walk, so the strikes the
+        // sentence rests on go in front of it, in the order they were
+        // made. Opening on the conclusion would quote a cage the player
+        // still sees other homes in (I16).
+        const lead = strikeArgument(log, [log.length - 1])
+          .slice(0, -1)
+          .map(
+            (i) =>
+              `${log[i].detail} So ${cellLabel(log[i].row, log[i].col)} ` +
+              `cannot be ${log[i].value}.`,
+          )
+          .join(' ');
         return {
           row: homes[0].row,
           col: homes[0].col,
           value,
-          reason: `${detail} That makes ${cellLabel(homes[0].row, homes[0].col)} the only home for ${value} in its cage.`,
+          reason:
+            `${lead ? `${lead} ` : ''}${detail} That makes ` +
+            `${cellLabel(homes[0].row, homes[0].col)} the only home for ` +
+            `${value} in its cage.`,
           type: 'pair_elimination',
           notes: { kind: 'answer', value },
         };

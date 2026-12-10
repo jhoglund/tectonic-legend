@@ -170,7 +170,9 @@ notes; board-corner cell.
 (conclusion fill, answer); region cell; region cell carrying the chip.
 
 **Step:** each of the four role fills; a role set of three cells in an L; a ghost value
-during a trial; a dimmed cell; the cursor's gold dot on a cell the step has named.
+during a trial; a dimmed cell; the cursor's gold dot on a cell the step has named; a
+prerequisite step's own crossing, struck in the note grid of the cell it settles rather
+than in the hint subject's ([ADR-0028](../docs/decisions/ADR-0028-a-hint-shows-the-strikes-it-quotes.md)).
 
 **Adjacency:** selected beside hint subject; two role fills side by side; a filled cell
 beside a plain cell of another cage.

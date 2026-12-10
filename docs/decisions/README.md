@@ -61,4 +61,6 @@ The decision itself. 1–3 sentences.
 | [0023](ADR-0023-hint-steps-dim-the-board.md) | A hint step dims the board | Accepted |
 | [0024](ADR-0024-why-not-answers-short-first.md) | "Why not?" answers short first | Accepted |
 | [0025](ADR-0025-one-ring-geometry.md) | Every ring on the board is drawn the same way | Superseded by ADR-0026 |
-| [0026](ADR-0026-ring-is-an-outline-measured-from-the-line.md) | A ring is the outline of its region, measured from the grid line | Accepted |
+| [0026](ADR-0026-ring-is-an-outline-measured-from-the-line.md) | A ring is the outline of its region, measured from the grid line | Superseded by ADR-0027 |
+| [0027](ADR-0027-the-fill-says-it-no-rings.md) | The fill says it. The board draws no rings | Accepted |
+| [0028](ADR-0028-a-hint-shows-the-strikes-it-quotes.md) | A hint shows every strike it quotes | Accepted |

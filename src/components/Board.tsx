@@ -85,6 +85,10 @@ export interface CellOverlay {
    *  cell's candidates shows them (I13). Null on cells whose value or
    *  ghost already says everything. */
   candidates?: number[] | null;
+  /** Of those candidates, the ones this step strikes off, drawn struck
+   *  through. A prerequisite step argues about a cell other than the
+   *  hint's target, so its crossing belongs here (I16). */
+  crossedCandidates?: number[] | null;
 }
 
 interface BoardProps {
@@ -267,7 +271,12 @@ export function Board({
           // the hint's own target cell (I13).
           const overlayNotes: HintNotes | null =
             overlay?.candidates && overlay.candidates.length > 0
-              ? { kind: 'grid', cageSize: groupSize, present: overlay.candidates }
+              ? {
+                  kind: 'grid',
+                  cageSize: groupSize,
+                  present: overlay.candidates,
+                  crossed: overlay.crossedCandidates ?? undefined,
+                }
               : null;
           const isWrongEntry =
             showErrors &&
