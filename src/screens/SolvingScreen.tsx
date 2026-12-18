@@ -1,10 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Board } from '../components/Board';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { BOARD_GUTTER, Board } from '../components/Board';
 import type { CellOverlay } from '../components/Board';
 import { Keypad } from '../components/Keypad';
-import { ContradictionStepper } from '../components/ContradictionStepper';
-import { NotesStepper } from '../components/NotesStepper';
-import { HintText } from '../components/HintText';
+import { HintCard } from '../components/HintCard';
+import type { HintCardStep } from '../components/HintCard';
 import { HintMenu } from '../components/HintMenu';
 import { PauseSheet } from '../components/PauseSheet';
 import { AbandonAlert } from '../components/AbandonAlert';
@@ -20,9 +19,10 @@ import {
   removeUnresolvedPuzzle,
   upsertUnresolvedPuzzle,
 } from '../lib/unresolvedPuzzles';
+import { columnLetter } from '../engine/hints';
 import { posKey } from '../engine/types';
 import type { Difficulty, GridSize } from '../engine/types';
-import type { HintNotes, HintStepCell } from '../engine/hints';
+import type { HintChainEntry, HintNotes, HintStepCell } from '../engine/hints';
 import type { CellHighlight } from '../components/Cell';
 
 /** How a step's cell roles paint on the board (ADR-0023). The ring
@@ -34,6 +34,16 @@ const STEP_HIGHLIGHT: Record<HintStepCell['role'], CellHighlight> = {
   support: 'deduction',
   blocker: 'assumption',
   conflict: 'contradiction',
+};
+
+/** Hint-chain role → its reserved colour token, for the card's step track. */
+const CHAIN_ACCENT: Record<HintChainEntry['role'], string> = {
+  target: 'var(--cell-assumption)',
+  assumption: 'var(--cell-assumption)',
+  deduction: 'var(--cell-deduction)',
+  contradiction: 'var(--cell-contradiction)',
+  conclusion: 'var(--cell-conclusion)',
+  info: 'var(--cell-conclusion)',
 };
 
 const TECHNIQUE_LABEL: Record<string, string> = {
@@ -72,9 +82,9 @@ interface SolvingScreenProps {
 
 /**
  * The Solving screen — v1 Phase 1, backlog item 7. iOS-native chrome
- * around the engine: nav bar, status row, the board, the technique
- * chip / contradiction stepper, a Notes/Hint/Clear toolbar, the
- * keypad, and the pause + abandon overlays. Game logic stays in
+ * around the engine: nav bar, the board, a slot that holds the keypad or
+ * the hint card (ADR-0030), a Notes/Hint/Clear toolbar, and the pause +
+ * abandon overlays. Game logic stays in
  * useGame(); this screen is presentation + the solve timer.
  */
 export function SolvingScreen({
@@ -121,6 +131,8 @@ export function SolvingScreen({
     removeErrors,
     handleHint,
     clearHint,
+    placeable,
+    placeHint,
     toggleNotes,
     getShareUrl,
     getHintedCells,
@@ -166,6 +178,28 @@ export function SolvingScreen({
     (i: number) => setChainStepIndex(clampStep(i)),
     [clampStep],
   );
+
+  const cardSteps = useMemo((): HintCardStep[] => {
+    if (!hint) return [];
+    if (hint.chain && hint.chain.length > 0) {
+      return hint.chain.map((e) => ({ text: e.text, accent: CHAIN_ACCENT[e.role] }));
+    }
+    if (hint.notes?.kind === 'steps') {
+      return hint.notes.steps.map((s) => ({ text: s.reason }));
+    }
+    return [{ text: hint.reason }];
+  }, [hint]);
+  // A hint with something to walk through, or a move to place, takes the
+  // keypad's slot. A short message leaves the keypad up, because the next
+  // thing the player does is type: an armed "Why not?" is answered on it.
+  const hintTakesKeypad = stepCount > 0 || placeable !== null;
+
+  // On a phone too short for the whole screen, opening a card brings its
+  // controls clear of the tab bar. Where it already fits nothing moves.
+  const slotRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (hint) slotRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [hint]);
 
   const cellOverlays = useMemo((): Map<string, CellOverlay> | null => {
     // A stepped elimination dims the board down to the cells the
@@ -435,6 +469,8 @@ export function SolvingScreen({
     redo,
   ]);
 
+  const playing = gameState !== null && !isGenerating && !solved;
+
   const timeStr = `${Math.floor(elapsed / 60)}:${String(elapsed % 60).padStart(2, '0')}`;
   // The puzzle in play, not the one this screen was mounted for. A share
   // link replaces both while the screen stays up, so reading the props
@@ -456,29 +492,79 @@ export function SolvingScreen({
   };
 
   return (
-    <div className="flex flex-col">
-      {/* nav bar */}
-      <div className="flex h-11 items-center justify-between px-1 pt-4">
+    <div className={`flex flex-col${playing ? ' solve-screen' : ''}`}>
+      {/* nav bar — the timer sits under the title, so the board starts
+          high enough to leave a hint card room below it */}
+      <div className="relative flex h-11 shrink-0 items-center justify-between px-1">
         <button type="button" onClick={onExit} aria-label="Back to Home" style={navIconBtn}>
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M15 18l-6-6 6-6" />
           </svg>
         </button>
-        <span className="text-base font-semibold" style={{ color: 'var(--text-primary)' }}>
-          {title}
-        </span>
-        <button
-          type="button"
-          onClick={() => setPaused(true)}
-          aria-label="Pause"
-          disabled={solved || isGenerating}
-          style={{ ...navIconBtn, opacity: solved || isGenerating ? 0.3 : 1 }}
-        >
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-            <rect x="6" y="5" width="4" height="14" rx="1" />
-            <rect x="14" y="5" width="4" height="14" rx="1" />
-          </svg>
-        </button>
+        <div className="absolute left-1/2 flex -translate-x-1/2 flex-col items-center whitespace-nowrap">
+          <span className="text-base leading-5 font-semibold" style={{ color: 'var(--text-primary)' }}>
+            {title}
+          </span>
+          {playing && (
+            <span
+              className="text-xs"
+              style={{
+                color: 'var(--text-tertiary)',
+                fontFamily: 'var(--font-mono)',
+                fontVariantNumeric: 'tabular-nums',
+              }}
+            >
+              {timeStr} · {cellsLeft} left
+            </span>
+          )}
+        </div>
+        <div className="flex items-center">
+          {/* Developer tool — copy a shareable link to this exact puzzle
+              state, so a questionable hint can be reproduced (ADR-0014). */}
+          {developer && playing && (
+            <button
+              type="button"
+              onClick={async () => {
+                const url = getShareUrl();
+                if (!url) return;
+                try {
+                  await navigator.clipboard.writeText(url);
+                  setLinkCopied(true);
+                  setTimeout(() => setLinkCopied(false), 1600);
+                } catch {
+                  // clipboard blocked — nothing actionable here
+                }
+              }}
+              aria-label="Copy puzzle link"
+              className="cursor-pointer"
+              style={{
+                fontFamily: 'var(--font-mono)',
+                fontSize: '11px',
+                padding: '3px 8px',
+                borderRadius: 'var(--radius-chip)',
+                border: '1px solid var(--border)',
+                background: 'var(--surface-elevated)',
+                color: linkCopied
+                  ? 'var(--cell-conclusion)'
+                  : 'var(--text-tertiary)',
+              }}
+            >
+              {linkCopied ? 'Copied' : 'DEV'}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setPaused(true)}
+            aria-label="Pause"
+            disabled={solved || isGenerating}
+            style={{ ...navIconBtn, opacity: solved || isGenerating ? 0.3 : 1 }}
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <rect x="6" y="5" width="4" height="14" rx="1" />
+              <rect x="14" y="5" width="4" height="14" rx="1" />
+            </svg>
+          </button>
+        </div>
       </div>
 
       {isGenerating || !gameState ? (
@@ -502,67 +588,49 @@ export function SolvingScreen({
           onExit={onExit}
         />
       ) : (
-        <div className="flex flex-col items-center gap-4 px-4 pt-2 pb-8">
-          {/* status row */}
-          <div
-            className="text-sm"
-            style={{
-              color: 'var(--text-tertiary)',
-              fontFamily: 'var(--font-mono)',
-              fontVariantNumeric: 'tabular-nums',
-            }}
-          >
-            {timeStr} · {cellsLeft} left
+        <div className="flex flex-1 flex-col items-center gap-3 px-4">
+          {/* The coordinate letters come and go with the hint. Their room
+              stays, so the board does not drop when one opens. */}
+          <div className="w-full" style={{ paddingTop: hint ? 0 : BOARD_GUTTER }}>
+            <Board
+              gameState={gameState}
+              selectedCell={selectedCell}
+              hint={hint}
+              cellOverlays={cellOverlays}
+              onCellClick={handleCellClick}
+              showErrors={showErrors}
+              showCoordinates={hint !== null}
+              hintNotes={hintNotes}
+              interactive
+            />
           </div>
 
-          {/* Developer tool — copy a shareable link to this exact puzzle
-              state, so a questionable hint can be reproduced (ADR-0014). */}
-          {developer && (
-            <button
-              type="button"
-              onClick={async () => {
-                const url = getShareUrl();
-                if (!url) return;
-                try {
-                  await navigator.clipboard.writeText(url);
-                  setLinkCopied(true);
-                  setTimeout(() => setLinkCopied(false), 1600);
-                } catch {
-                  // clipboard blocked — nothing actionable here
+          {/* the keypad's slot, which a hint card can take over */}
+          <div
+            ref={slotRef}
+            className={`solve-slot${hint && hintTakesKeypad ? ' has-card' : ''}`}
+          >
+            {hint && (
+              <HintCard
+                badge={TECHNIQUE_LABEL[hint.type] ?? 'Hint'}
+                steps={cardSteps}
+                stepIndex={Math.min(chainStepIndex, cardSteps.length - 1)}
+                onStep={handleChainStep}
+                onJump={jumpToStep}
+                onCellRef={handleCellClick}
+                fillsSlot={hintTakesKeypad}
+                place={
+                  placeable && {
+                    label: `Place ${placeable.value} in ${columnLetter(placeable.col)}${placeable.row + 1}`,
+                    onPlace: placeHint,
+                  }
                 }
-              }}
-              className="cursor-pointer"
-              style={{
-                marginTop: 'calc(-1 * var(--space-2))',
-                fontFamily: 'var(--font-mono)',
-                fontSize: '11px',
-                padding: '3px 10px',
-                borderRadius: 'var(--radius-chip)',
-                border: '1px solid var(--border)',
-                background: 'var(--surface-elevated)',
-                color: linkCopied
-                  ? 'var(--cell-conclusion)'
-                  : 'var(--text-tertiary)',
-              }}
-            >
-              {linkCopied ? 'puzzle link copied ✓' : 'DEV · copy puzzle link'}
-            </button>
-          )}
-
-          <Board
-            gameState={gameState}
-            selectedCell={selectedCell}
-            hint={hint}
-            cellOverlays={cellOverlays}
-            onCellClick={handleCellClick}
-            showErrors={showErrors}
-            showCoordinates={hint !== null}
-            hintNotes={hintNotes}
-            interactive
-          />
-
-          {/* number keypad */}
-          <Keypad maxNumber={maxNumber} onNumber={handleNumberInput} />
+              />
+            )}
+            {!(hint && hintTakesKeypad) && (
+              <Keypad maxNumber={maxNumber} onNumber={handleNumberInput} />
+            )}
+          </div>
 
           {/* toolbar — Notes / Hint / Check / Clear, then a round Undo */}
           <div className="flex w-full gap-2">
@@ -576,10 +644,15 @@ export function SolvingScreen({
             </button>
             <button
               type="button"
-              onClick={() => setHintMenuOpen(true)}
-              className="solve-tool"
+              onClick={() => (hint ? clearHint() : setHintMenuOpen(true))}
+              aria-label={hint ? 'Close hint' : undefined}
+              className={`solve-tool${hint ? ' is-open' : ''}`}
             >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" /><circle cx="12" cy="17" r=".5" /></svg>
+              {hint ? (
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+              ) : (
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" /><circle cx="12" cy="17" r=".5" /></svg>
+              )}
               Hint
             </button>
             {showingErrors ? (
@@ -626,66 +699,6 @@ export function SolvingScreen({
               </svg>
             </button>
           </div>
-
-          {/* hint area */}
-          {hint && chain && chainLength > 0 ? (
-            <ContradictionStepper
-              chain={chain}
-              stepIndex={chainStepIndex}
-              onStep={handleChainStep}
-              onJump={jumpToStep}
-              onSkip={clearHint}
-              onCellRef={handleCellClick}
-            />
-          ) : hint && noteSteps ? (
-            <NotesStepper
-              steps={noteSteps.steps}
-              stepIndex={chainStepIndex}
-              onStep={handleChainStep}
-              onJump={jumpToStep}
-              onSkip={clearHint}
-              onCellRef={handleCellClick}
-              badge={TECHNIQUE_LABEL[hint.type] ?? 'Hint'}
-            />
-          ) : hint ? (
-            <div
-              className="w-full"
-              style={{
-                background: 'var(--surface-elevated)',
-                border: '1px solid var(--border)',
-                borderRadius: 'var(--radius-card)',
-                padding: 'var(--space-3)',
-              }}
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span
-                  className="inline-block text-xs font-semibold"
-                  style={{
-                    color: 'var(--text-on-brand)',
-                    background: 'var(--brand-600)',
-                    borderRadius: 'var(--radius-chip)',
-                    padding: '2px 10px',
-                  }}
-                >
-                  {TECHNIQUE_LABEL[hint.type] ?? 'Hint'}
-                </span>
-                <button
-                  type="button"
-                  onClick={clearHint}
-                  className="cursor-pointer px-2 py-0.5 text-sm font-semibold"
-                  style={{
-                    borderRadius: 'var(--radius-button)',
-                    color: 'var(--brand-600)',
-                  }}
-                >
-                  Skip
-                </button>
-              </div>
-              <p className="mt-2 text-sm" style={{ color: 'var(--text-secondary)' }}>
-                <HintText text={hint.reason} onCellRef={handleCellClick} />
-              </p>
-            </div>
-          ) : null}
         </div>
       )}
 

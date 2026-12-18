@@ -398,7 +398,7 @@ data), then compose them with caption + background in the generator.
 | 1 | Hero / main benefit | Learn the logic, not the levels | Home with stage chip |
 | 2 | Differentiator — the teaching hint | Every hint names the move | Solving screen + Hint menu |
 | 3 | The journey | From first cage to contradiction chains | Stage-up card |
-| 4 | Contradiction stepper | Follow the "what if" step by step | ContradictionStepper |
+| 4 | Contradiction stepper | Follow the "what if" step by step | HintCard |
 | 5 | Mastery & stats | See what you've truly mastered | Stats screen, mastery chips |
 | 6 | Daily + share | A new puzzle every day | Home daily puzzle / share artifact |
 

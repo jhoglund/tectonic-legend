@@ -14,6 +14,10 @@ import { computeBorders } from './cellBorders';
  *  enough groups. */
 const CAGE_PALETTE_SIZE = 5;
 
+/** Room the coordinate letters take above the board (and the row numbers
+ *  beside it) while `showCoordinates` is on. */
+export const BOARD_GUTTER = '1.2rem';
+
 function colorGroups(layout: PuzzleLayout): number[] {
   const { rows, cols, groups, cellToGroup } = layout;
 
@@ -343,7 +347,6 @@ export function Board({
   // Both are absolutely positioned, so the board grid keeps the full
   // content width and stays aligned with the keypad and hint card
   // below; only `marginTop` makes vertical room for the letters.
-  const GUTTER = '1.2rem';
   const labelStyle: CSSProperties = {
     display: 'flex',
     alignItems: 'center',
@@ -354,7 +357,7 @@ export function Board({
   };
 
   return (
-    <div style={{ position: 'relative', width: '100%', marginTop: GUTTER }}>
+    <div style={{ position: 'relative', width: '100%', marginTop: BOARD_GUTTER }}>
       <div
         aria-hidden="true"
         style={{
@@ -362,7 +365,7 @@ export function Board({
           left: 0,
           right: 0,
           bottom: '100%',
-          height: GUTTER,
+          height: BOARD_GUTTER,
           display: 'grid',
           gridTemplateColumns: `repeat(${cols}, 1fr)`,
         }}
@@ -381,7 +384,7 @@ export function Board({
           top: 0,
           bottom: 0,
           right: '100%',
-          width: GUTTER,
+          width: BOARD_GUTTER,
           display: 'grid',
           gridTemplateRows: `repeat(${rows}, 1fr)`,
         }}
