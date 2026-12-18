@@ -396,12 +396,11 @@
 }
 .solve-key {
   flex: 1;
-  aspect-ratio: 1;
-  max-width: 64px;
+  height: 56px;
   display: grid;
   place-items: center;
   border: 1px solid var(--border);
-  border-radius: var(--radius-chip);
+  border-radius: var(--radius-card);
   background: var(--surface-elevated);
   color: var(--text-primary);
   font-family: var(--font-mono);
@@ -410,7 +409,8 @@
   font-variant-numeric: tabular-nums;
   cursor: pointer;
   transition: background-color var(--motion-base),
-    border-color var(--motion-base), color var(--motion-base);
+    border-color var(--motion-base), color var(--motion-base),
+    height var(--motion-slow);
 }
 .solve-key:active {
   background: var(--surface-pressed);
@@ -418,8 +418,10 @@
   color: var(--text-on-pressed);
 }
 
-/* The solving screen fills the space above the tab bar, so its toolbar
-   rests on one line whether or not a hint card is open above it
+/* The solving screen fills the space above the tab bar. At rest the keys
+   and the toolbar sit right under the board and `.solve-rest` holds what
+   is left below them. Opening a hint hands that space to the card, which
+   grows between the keys and the toolbar and pushes the toolbar down
    (ADR-0031). --solve-nav is the tab bar, its bottom offset and the gap
    over it; it is tighter than `.nav-clearance`, and the negative margin
    hands back the difference. */
@@ -428,53 +430,83 @@
   min-height: calc(100dvh - var(--solve-nav) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
   margin-bottom: calc(var(--solve-nav) - 6.75rem);
 }
-/* The room between the board and the toolbar: the number keys, and the
-   hint card under them while one is open. */
+/* The two flex-grow values trade places on one curve, so they always sum
+   to 1 and the toolbar travels without a jump. */
 .solve-slot {
-  flex: 1 0 auto;
+  flex: 0 0 auto;
   width: 100%;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
   /* Scrolled into view, the slot stops above the toolbar and tab bar. */
   scroll-margin-bottom: calc(40px + var(--space-3) + var(--solve-nav) + env(safe-area-inset-bottom, 0px));
+  transition: flex-grow var(--motion-slow), margin var(--motion-slow);
+}
+.solve-rest {
+  flex: 1 0 0px;
+  /* Cancels the column gap above it, so it adds nothing when empty. */
+  margin-top: calc(-1 * var(--space-3));
+  transition: flex-grow var(--motion-slow);
 }
 /* With a card open the gaps above and below close up a little, which is
    what buys the card its fourth line of text. */
 .solve-slot.has-card {
+  flex-grow: 1;
+  max-height: 16rem;
   margin-block: calc(-1 * var(--space-1));
 }
-/* The keys go wide and low to make room, at the 44px touch minimum. */
+.solve-slot.has-card ~ .solve-rest {
+  flex-grow: 0;
+}
+/* The keys give up height to the card, down to the 44px touch minimum. */
 .solve-slot.has-card .solve-key {
-  aspect-ratio: auto;
   height: 44px;
-  max-width: none;
-  border-radius: var(--radius-card);
 }
 
 /* The card's room. The card is out of flow in it, so a long step scrolls
-   inside the card rather than pushing the toolbar down. On a phone too
-   short to spare it, the minimum holds and the page scrolls. */
+   inside the card rather than pushing the toolbar further. On a phone too
+   short to spare it, the minimum holds and the page scrolls. The last card
+   stays mounted while the room closes, then hides. */
 .hint-room {
-  flex: 1 0 7.75rem;
+  flex: 1 0 0px;
+  min-height: 0;
   position: relative;
   width: 100%;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: min-height var(--motion-slow), margin var(--motion-slow),
+    opacity var(--motion-base), visibility 0s 400ms;
+}
+.solve-slot.has-card .hint-room {
+  min-height: 7.75rem;
+  margin-top: var(--space-2);
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition: min-height var(--motion-slow), margin var(--motion-slow),
+    opacity var(--motion-base), visibility 0s;
 }
 .hint-card {
   position: absolute;
-  inset: auto 0 0;
+  inset: 0 0 auto;
   height: 100%;
-  max-height: 12rem;
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-2);
   background: var(--surface-elevated);
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
   box-shadow: var(--shadow-card);
+}
+/* Clips the text while the card grows; the card itself cannot, or it
+   would clip its pointer. */
+.hint-card-body {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-2);
 }
 /* Points at the Hint button, second of the toolbar's four equal buttons:
    past one and a half of them and one gap, where the four share what the

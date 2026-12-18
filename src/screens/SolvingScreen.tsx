@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { BOARD_GUTTER, Board } from '../components/Board';
 import type { CellOverlay } from '../components/Board';
 import { Keypad } from '../components/Keypad';
@@ -158,10 +158,13 @@ export function SolvingScreen({
 
   // Reset the stepper when a new hint arrives (adjust-during-render).
   const [hintForStepper, setHintForStepper] = useState(hint);
-  if (hint !== hintForStepper) {
+  // A closed hint is kept, with its step, so the card still has its words
+  // while it folds away.
+  if (hint && hint !== hintForStepper) {
     setHintForStepper(hint);
     setChainStepIndex(0);
   }
+  const cardHint = hint ?? hintForStepper;
 
   const clampStep = useCallback(
     (i: number) => Math.max(0, Math.min(i, stepCount - 1)),
@@ -173,22 +176,27 @@ export function SolvingScreen({
   );
 
   const cardSteps = useMemo((): HintCardStep[] => {
-    if (!hint) return [];
-    if (hint.chain && hint.chain.length > 0) {
-      return hint.chain.map((e) => ({ text: e.text, accent: CHAIN_ACCENT[e.role] }));
+    if (!cardHint) return [];
+    if (cardHint.chain && cardHint.chain.length > 0) {
+      return cardHint.chain.map((e) => ({ text: e.text, accent: CHAIN_ACCENT[e.role] }));
     }
-    if (hint.notes?.kind === 'steps') {
-      return hint.notes.steps.map((s) => ({ text: s.reason }));
+    if (cardHint.notes?.kind === 'steps') {
+      return cardHint.notes.steps.map((s) => ({ text: s.reason }));
     }
-    return [{ text: hint.reason }];
-  }, [hint]);
+    return [{ text: cardHint.reason }];
+  }, [cardHint]);
 
   // On a phone too short for the whole screen, opening a card brings its
-  // controls clear of the tab bar. Where it already fits nothing moves.
-  const slotRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (hint) slotRef.current?.scrollIntoView({ block: 'nearest' });
-  }, [hint]);
+  // controls clear of the tab bar, once it has grown to its full height.
+  // Where it already fits the page does not scroll.
+  const revealCard = (e: React.TransitionEvent<HTMLDivElement>) => {
+    if (!hint || e.target !== e.currentTarget || e.propertyName !== 'flex-grow') return;
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    e.currentTarget.scrollIntoView({
+      block: 'nearest',
+      behavior: still ? 'auto' : 'smooth',
+    });
+  };
 
   const cellOverlays = useMemo((): Map<string, CellOverlay> | null => {
     // A stepped elimination dims the board down to the cells the
@@ -595,19 +603,22 @@ export function SolvingScreen({
           </div>
 
           {/* number keys, and the hint card between them and its button */}
-          <div ref={slotRef} className={`solve-slot${hint ? ' has-card' : ''}`}>
+          <div
+            className={`solve-slot${hint ? ' has-card' : ''}`}
+            onTransitionEnd={revealCard}
+          >
             <Keypad maxNumber={maxNumber} onNumber={handleNumberInput} />
-            {hint && (
-              <div className="hint-room">
+            <div className="hint-room">
+              {cardHint && (
                 <HintCard
-                  badge={TECHNIQUE_LABEL[hint.type] ?? 'Hint'}
+                  badge={TECHNIQUE_LABEL[cardHint.type] ?? 'Hint'}
                   steps={cardSteps}
                   stepIndex={Math.min(chainStepIndex, cardSteps.length - 1)}
                   onStep={handleChainStep}
                   onCellRef={handleCellClick}
                 />
-              </div>
-            )}
+              )}
+            </div>
           </div>
 
           {/* toolbar — Notes / Hint / Check / Clear, then a round Undo */}
@@ -677,6 +688,9 @@ export function SolvingScreen({
               </svg>
             </button>
           </div>
+
+          {/* what is left under the toolbar, until a hint card takes it */}
+          <div className="solve-rest" />
         </div>
       )}
 
