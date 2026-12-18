@@ -65,4 +65,5 @@ The decision itself. 1–3 sentences.
 | [0027](ADR-0027-the-fill-says-it-no-rings.md) | The fill says it. The board draws no rings | Accepted |
 | [0028](ADR-0028-a-hint-shows-the-strikes-it-quotes.md) | A hint shows every strike it quotes | Accepted |
 | [0029](ADR-0029-role-fills-clear-the-cage-palette.md) | A role fill has to clear the cage palette by more than the cages clear each other | Accepted |
-| [0030](ADR-0030-hint-card-takes-the-keypads-place.md) | The hint card takes the keypad's place | Accepted |
+| [0030](ADR-0030-hint-card-takes-the-keypads-place.md) | The hint card takes the keypad's place | Superseded by ADR-0031 |
+| [0031](ADR-0031-number-keys-stay-under-a-hint.md) | The number keys stay while a hint is open | Accepted |

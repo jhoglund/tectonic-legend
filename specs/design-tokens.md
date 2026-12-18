@@ -44,7 +44,7 @@ The product feels like a cool, focused puzzle space — not a warm consumer app.
 >
 > `surface-active` / `surface-pressed` are the Solving-screen control states (variant-11 graduation): `surface-active` is the toggle-on tint for a toolbar button (e.g. Notes on); `surface-pressed` is the negative momentary press fill (dark in light mode, light in dark mode), paired with `text-on-pressed`.
 >
-> The Hint button is the exception to `surface-active`: while its card is open it fills with `brand-600`, because it is then the card's close button rather than a mode that is on ([ADR-0030](../docs/decisions/ADR-0030-hint-card-takes-the-keypads-place.md)).
+> The Hint button is the exception to `surface-active`: while its card is open it fills with `brand-600`, because it is then the card's close button rather than a mode that is on ([ADR-0031](../docs/decisions/ADR-0031-number-keys-stay-under-a-hint.md)).
 >
 > `surface-track` is the recessed track behind a segmented control (the grid-size toggle in the New-puzzle sheet). Light: a clear darker gray so the white "elevated" active pill stands out. Dark: a notch darker than `surface`, so the active `surface-elevated` pill still reads as raised.
 

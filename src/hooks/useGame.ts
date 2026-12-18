@@ -16,15 +16,6 @@ import type { Hint } from '../engine/hints';
 import { encodeState, decodeState } from '../engine/urlCodec';
 import { createGameState, gridSizeDimensions } from '../lib/gameState';
 
-/** Hints that prove a move, as opposed to answering a question about one. */
-const DEDUCTIVE_HINTS: ReadonlySet<Hint['type']> = new Set<Hint['type']>([
-  'naked_single',
-  'hidden_single',
-  'domination',
-  'pair_elimination',
-  'contradiction',
-]);
-
 export function useGame(
   initial?: {
     difficulty: Difficulty;
@@ -222,33 +213,6 @@ export function useGame(
     setHint(null);
     setWhyNotArmed(false);
   }, []);
-
-  /** The value the open hint settles and the cell it belongs in, or null
-   *  when the hint proves no move, or its cell is already filled. */
-  const placeable =
-    gameState &&
-    hint &&
-    hint.value > 0 &&
-    DEDUCTIVE_HINTS.has(hint.type) &&
-    gameState.grid[hint.row][hint.col] === 0
-      ? { row: hint.row, col: hint.col, value: hint.value }
-      : null;
-
-  /** Play the move the open hint has argued for. The cell was marked as
-   *  hinted when the hint opened, so this never counts as self-applied. */
-  const placeHint = useCallback(() => {
-    if (!gameState || !placeable) return;
-    const { row, col, value } = placeable;
-    const newGrid = gameState.grid.map((r) => [...r]);
-    const newNotes = gameState.notes.map((r) => r.map((s) => new Set(s)));
-    newGrid[row][col] = value;
-    newNotes[row][col].clear();
-    const newErrors = findErrors(newGrid, gameState.puzzle.layout, gameState.puzzle.solution, gameState.isClue);
-    const solved = isSolved(newGrid, gameState.puzzle.layout, newErrors);
-    clearHint();
-    setSelectedCell([row, col]);
-    commit({ ...gameState, grid: newGrid, notes: newNotes, errors: newErrors, isSolved: solved });
-  }, [gameState, placeable, clearHint, commit]);
 
   const handleClear = useCallback(() => {
     if (!gameState || !selectedCell) return;
@@ -514,8 +478,6 @@ export function useGame(
     removeErrors,
     handleHint,
     clearHint,
-    placeable,
-    placeHint,
     setHintMode,
     toggleNotes,
     getShareUrl,

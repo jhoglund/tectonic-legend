@@ -1,7 +1,7 @@
 # ADR-0030: The hint card takes the keypad's place
 
 **Date:** 2026-12-18
-**Status:** Accepted
+**Status:** Superseded by [ADR-0031](ADR-0031-number-keys-stay-under-a-hint.md)
 **Source:** [`PRD.md`](../../PRD.md) (Solve view)
 
 ## Context

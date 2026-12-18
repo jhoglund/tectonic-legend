@@ -1,10 +1,9 @@
-import type { ReactNode } from 'react';
 import { HintText } from './HintText';
 
 export interface HintCardStep {
   text: string;
-  /** The step's role colour. A contradiction chain colours its track and
-   *  its cell references by role; every other hint stays on the brand. */
+  /** The step's role colour. A contradiction chain colours its cell
+   *  references by role; every other hint stays on the brand. */
   accent?: string;
 }
 
@@ -15,71 +14,28 @@ interface HintCardProps {
   steps: HintCardStep[];
   stepIndex: number;
   onStep: (delta: number) => void;
-  onJump: (index: number) => void;
   /** Marks the tapped cell reference on the board. */
   onCellRef: (row: number, col: number) => void;
-  /** The move this hint settles, offered on its last step. */
-  place?: { label: string; onPlace: () => void } | null;
-  /** The card has the keypad's slot to itself: it fills the slot, keeps its
-   *  controls on one fixed line and points at the Hint button. Otherwise it
-   *  is a short message, sized to its text, above the keypad. */
-  fillsSlot: boolean;
-}
-
-function StepButton({
-  label,
-  path,
-  primary = false,
-  disabled,
-  onClick,
-}: {
-  label: string;
-  path: string;
-  primary?: boolean;
-  disabled: boolean;
-  onClick: () => void;
-}): ReactNode {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      aria-label={label}
-      className={`hint-step${primary ? ' is-primary' : ''}`}
-    >
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <path d={path} />
-      </svg>
-    </button>
-  );
 }
 
 /**
  * The one hint card: a plain message, a candidate walkthrough (ADR-0015)
- * and a contradiction chain all read the same way. It has no close button
- * of its own, because the Hint button it sits above opens and closes it
- * (ADR-0030).
+ * and a contradiction chain all read the same way. It sits between the
+ * number keys and the toolbar and points at the Hint button, which opens
+ * and closes it, so it has no close button of its own (ADR-0031).
  */
 export function HintCard({
   badge,
   steps,
   stepIndex,
   onStep,
-  onJump,
   onCellRef,
-  place = null,
-  fillsSlot,
 }: HintCardProps) {
   const step = steps[stepIndex];
-  const stepped = steps.length > 1;
-  const atEnd = stepIndex >= steps.length - 1;
 
   return (
-    <section
-      aria-label="Hint"
-      className={`hint-card${fillsSlot ? ' fills-slot' : ''}`}
-    >
-      <div className="flex shrink-0 items-center justify-between gap-2">
+    <section aria-label="Hint" className="hint-card">
+      <div className="flex min-h-8 shrink-0 items-center gap-2">
         <span
           className="inline-block text-xs font-semibold"
           style={{
@@ -91,13 +47,33 @@ export function HintCard({
         >
           {badge}
         </span>
-        {stepped && (
-          <span
-            className="text-xs font-semibold"
-            style={{ color: 'var(--text-secondary)' }}
-          >
-            {stepIndex + 1} of {steps.length}
-          </span>
+        {steps.length > 1 && (
+          <>
+            <span
+              className="mr-auto text-xs font-semibold"
+              style={{ color: 'var(--text-secondary)' }}
+            >
+              {stepIndex + 1} of {steps.length}
+            </span>
+            <button
+              type="button"
+              onClick={() => onStep(-1)}
+              disabled={stepIndex <= 0}
+              aria-label="Previous step"
+              className="hint-step"
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
+            </button>
+            <button
+              type="button"
+              onClick={() => onStep(1)}
+              disabled={stepIndex >= steps.length - 1}
+              aria-label="Next step"
+              className="hint-step is-primary"
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6" /></svg>
+            </button>
+          </>
         )}
       </div>
 
@@ -111,56 +87,6 @@ export function HintCard({
       >
         <HintText text={step.text} accent={step.accent} onCellRef={onCellRef} />
       </p>
-
-      {(stepped || place) && (
-        <div className="flex shrink-0 items-center gap-3">
-          {stepped && (
-            <>
-              <StepButton
-                label="Previous step"
-                path="M15 18l-6-6 6-6"
-                disabled={stepIndex <= 0}
-                onClick={() => onStep(-1)}
-              />
-              <div className="flex flex-1 gap-1.5">
-                {steps.map((s, i) => (
-                  <button
-                    // biome-ignore lint/suspicious/noArrayIndexKey: step track, position is the step number
-                    key={i}
-                    type="button"
-                    onClick={() => onJump(i)}
-                    aria-label={`Go to step ${i + 1}`}
-                    aria-current={i === stepIndex ? 'step' : undefined}
-                    className="hint-track"
-                  >
-                    <span
-                      style={{
-                        background:
-                          i <= stepIndex
-                            ? (s.accent ?? 'var(--brand-600)')
-                            : 'var(--border)',
-                      }}
-                    />
-                  </button>
-                ))}
-              </div>
-            </>
-          )}
-          {atEnd && place ? (
-            <button type="button" onClick={place.onPlace} className="hint-place">
-              {place.label}
-            </button>
-          ) : (
-            <StepButton
-              label="Next step"
-              path="M9 18l6-6-6-6"
-              primary
-              disabled={atEnd}
-              onClick={() => onStep(1)}
-            />
-          )}
-        </div>
-      )}
     </section>
   );
 }

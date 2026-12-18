@@ -19,7 +19,6 @@ import {
   removeUnresolvedPuzzle,
   upsertUnresolvedPuzzle,
 } from '../lib/unresolvedPuzzles';
-import { columnLetter } from '../engine/hints';
 import { posKey } from '../engine/types';
 import type { Difficulty, GridSize } from '../engine/types';
 import type { HintChainEntry, HintNotes, HintStepCell } from '../engine/hints';
@@ -36,7 +35,7 @@ const STEP_HIGHLIGHT: Record<HintStepCell['role'], CellHighlight> = {
   conflict: 'contradiction',
 };
 
-/** Hint-chain role → its reserved colour token, for the card's step track. */
+/** Hint-chain role → its reserved colour token, for the card's cell references. */
 const CHAIN_ACCENT: Record<HintChainEntry['role'], string> = {
   target: 'var(--cell-assumption)',
   assumption: 'var(--cell-assumption)',
@@ -82,10 +81,10 @@ interface SolvingScreenProps {
 
 /**
  * The Solving screen — v1 Phase 1, backlog item 7. iOS-native chrome
- * around the engine: nav bar, the board, a slot that holds the keypad or
- * the hint card (ADR-0030), a Notes/Hint/Clear toolbar, and the pause +
- * abandon overlays. Game logic stays in
- * useGame(); this screen is presentation + the solve timer.
+ * around the engine: nav bar, the board, the number keys with the hint
+ * card under them (ADR-0031), a Notes/Hint/Clear toolbar, and the pause +
+ * abandon overlays. Game logic stays in useGame(); this screen is
+ * presentation + the solve timer.
  */
 export function SolvingScreen({
   puzzleId,
@@ -131,8 +130,6 @@ export function SolvingScreen({
     removeErrors,
     handleHint,
     clearHint,
-    placeable,
-    placeHint,
     toggleNotes,
     getShareUrl,
     getHintedCells,
@@ -174,10 +171,6 @@ export function SolvingScreen({
     (delta: number) => setChainStepIndex((p) => clampStep(p + delta)),
     [clampStep],
   );
-  const jumpToStep = useCallback(
-    (i: number) => setChainStepIndex(clampStep(i)),
-    [clampStep],
-  );
 
   const cardSteps = useMemo((): HintCardStep[] => {
     if (!hint) return [];
@@ -189,10 +182,6 @@ export function SolvingScreen({
     }
     return [{ text: hint.reason }];
   }, [hint]);
-  // A hint with something to walk through, or a move to place, takes the
-  // keypad's slot. A short message leaves the keypad up, because the next
-  // thing the player does is type: an armed "Why not?" is answered on it.
-  const hintTakesKeypad = stepCount > 0 || placeable !== null;
 
   // On a phone too short for the whole screen, opening a card brings its
   // controls clear of the tab bar. Where it already fits nothing moves.
@@ -605,30 +594,19 @@ export function SolvingScreen({
             />
           </div>
 
-          {/* the keypad's slot, which a hint card can take over */}
-          <div
-            ref={slotRef}
-            className={`solve-slot${hint && hintTakesKeypad ? ' has-card' : ''}`}
-          >
+          {/* number keys, and the hint card between them and its button */}
+          <div ref={slotRef} className={`solve-slot${hint ? ' has-card' : ''}`}>
+            <Keypad maxNumber={maxNumber} onNumber={handleNumberInput} />
             {hint && (
-              <HintCard
-                badge={TECHNIQUE_LABEL[hint.type] ?? 'Hint'}
-                steps={cardSteps}
-                stepIndex={Math.min(chainStepIndex, cardSteps.length - 1)}
-                onStep={handleChainStep}
-                onJump={jumpToStep}
-                onCellRef={handleCellClick}
-                fillsSlot={hintTakesKeypad}
-                place={
-                  placeable && {
-                    label: `Place ${placeable.value} in ${columnLetter(placeable.col)}${placeable.row + 1}`,
-                    onPlace: placeHint,
-                  }
-                }
-              />
-            )}
-            {!(hint && hintTakesKeypad) && (
-              <Keypad maxNumber={maxNumber} onNumber={handleNumberInput} />
+              <div className="hint-room">
+                <HintCard
+                  badge={TECHNIQUE_LABEL[hint.type] ?? 'Hint'}
+                  steps={cardSteps}
+                  stepIndex={Math.min(chainStepIndex, cardSteps.length - 1)}
+                  onStep={handleChainStep}
+                  onCellRef={handleCellClick}
+                />
+              </div>
             )}
           </div>
 

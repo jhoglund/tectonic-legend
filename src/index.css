@@ -346,7 +346,7 @@
   border-color: var(--surface-active);
 }
 /* The Hint button while its card is open: it is now the card's close
-   button, so it is louder than a mode toggle like Notes (ADR-0030). */
+   button, so it is louder than a mode toggle like Notes (ADR-0031). */
 .solve-tool.is-open {
   background: var(--brand-600);
   border-color: var(--brand-600);
@@ -419,21 +419,19 @@
 }
 
 /* The solving screen fills the space above the tab bar, so its toolbar
-   rests on one line whether the slot above it holds the keypad or a hint
-   card (ADR-0030). --solve-nav is the tab bar, its bottom offset and the
-   gap over it; it is tighter than `.nav-clearance`, and the negative
-   margin hands back the difference. */
+   rests on one line whether or not a hint card is open above it
+   (ADR-0031). --solve-nav is the tab bar, its bottom offset and the gap
+   over it; it is tighter than `.nav-clearance`, and the negative margin
+   hands back the difference. */
 .solve-screen {
   --solve-nav: 5.375rem;
   min-height: calc(100dvh - var(--solve-nav) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
   margin-bottom: calc(var(--solve-nav) - 6.75rem);
 }
-/* The keypad's slot. It takes whatever height is left; on a short phone
-   it keeps --solve-card-min for a card and the page scrolls instead. */
+/* The room between the board and the toolbar: the number keys, and the
+   hint card under them while one is open. */
 .solve-slot {
-  --solve-card-min: 10.5rem;
   flex: 1 0 auto;
-  position: relative;
   width: 100%;
   display: flex;
   flex-direction: column;
@@ -443,35 +441,45 @@
   /* Scrolled into view, the slot stops above the toolbar and tab bar. */
   scroll-margin-bottom: calc(40px + var(--space-3) + var(--solve-nav) + env(safe-area-inset-bottom, 0px));
 }
+/* With a card open the gaps above and below close up a little, which is
+   what buys the card its fourth line of text. */
 .solve-slot.has-card {
-  min-height: var(--solve-card-min);
+  margin-block: calc(-1 * var(--space-1));
+}
+/* The keys go wide and low to make room, at the 44px touch minimum. */
+.solve-slot.has-card .solve-key {
+  aspect-ratio: auto;
+  height: 44px;
+  max-width: none;
+  border-radius: var(--radius-card);
 }
 
-.hint-card {
+/* The card's room. The card is out of flow in it, so a long step scrolls
+   inside the card rather than pushing the toolbar down. On a phone too
+   short to spare it, the minimum holds and the page scrolls. */
+.hint-room {
+  flex: 1 0 7.75rem;
+  position: relative;
   width: 100%;
+}
+.hint-card {
+  position: absolute;
+  inset: auto 0 0;
+  height: 100%;
+  max-height: 12rem;
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  padding: var(--space-3);
+  padding: var(--space-2);
   background: var(--surface-elevated);
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
   box-shadow: var(--shadow-card);
 }
-/* Out of flow, so a long step scrolls inside the card rather than
-   growing the slot and pushing the toolbar down. */
-.hint-card.fills-slot {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 100%;
-  max-height: 12rem;
-}
 /* Points at the Hint button, second of the toolbar's four equal buttons:
    past one and a half of them and one gap, where the four share what the
    round Undo and four gaps leave. */
-.hint-card.fills-slot::after {
+.hint-card::after {
   content: '';
   position: absolute;
   left: calc((100% - 40px - 4 * var(--space-2)) * 0.375 + var(--space-2));
@@ -483,22 +491,25 @@
   border-right: 1px solid var(--border);
   border-bottom: 1px solid var(--border);
 }
-.hint-step,
-.hint-place {
-  flex-shrink: 0;
-  height: 44px;
-  border-radius: var(--radius-button);
-  cursor: pointer;
-}
 .hint-step {
+  position: relative;
+  flex-shrink: 0;
   width: 44px;
+  height: 32px;
   display: grid;
   place-items: center;
   border: 1px solid var(--border);
+  border-radius: var(--radius-button);
   color: var(--text-secondary);
+  cursor: pointer;
 }
-.hint-step.is-primary,
-.hint-place {
+/* Drawn 32px tall, tapped at 44. */
+.hint-step::before {
+  content: '';
+  position: absolute;
+  inset: -7px -1px;
+}
+.hint-step.is-primary {
   background: var(--brand-600);
   border-color: var(--brand-600);
   color: var(--text-on-brand);
@@ -506,26 +517,6 @@
 .hint-step:disabled {
   opacity: 0.35;
   cursor: default;
-}
-.hint-place {
-  margin-left: auto;
-  padding: 0 var(--space-4);
-  font-size: 14px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-/* A 4px line with a full-height tap target. */
-.hint-track {
-  flex: 1;
-  height: 44px;
-  display: flex;
-  align-items: center;
-  cursor: pointer;
-}
-.hint-track > span {
-  width: 100%;
-  height: 4px;
-  border-radius: var(--radius-chip);
 }
 
 /* State-change motion — graduated from the 2026-05-17 state-animations
