@@ -98,13 +98,14 @@ as the selection lands on it.
 
 ### Persistence
 
-State is local-first. Three surfaces persist locally:
+State is local-first. Four surfaces persist locally:
 
 | Store | Contents | Backed by |
 |-------|----------|-----------|
 | **Player profile** | Stage, technique-mastery counters, settings, tier (free/premium) | `localStorage` initially; IndexedDB if size grows |
 | **Active game** | Current `GameState` so refresh / app-background doesn't lose progress | `localStorage` keyed by `active-game` |
 | **Stats** | Solve times per difficulty, daily-puzzle results, streak counter | `localStorage` initially |
+| **Play layout** | Solving layout and playing hand. Per device, never synced (ADR-0032) | `localStorage`, `tectonic.playLayout` |
 
 The **player profile** is additionally mirrored to a small **Cloudflare Worker + KV**
 backend so it follows the single user across devices (web on GitHub Pages, iOS via

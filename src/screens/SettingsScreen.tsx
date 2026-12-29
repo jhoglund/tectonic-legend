@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { RedeemCodeSheet } from '../components/RedeemCodeSheet';
+import { PlayLayoutPicker } from '../components/PlayLayoutPicker';
 import { DevTools } from '../components/DevTools';
 import { useProfile } from '../lib/profileContext';
 import { isPremium, isDeveloper } from '../lib/profile';
@@ -124,6 +125,16 @@ export function SettingsScreen() {
             >
               Redeem a code
             </button>
+          </div>
+        </div>
+
+        {/* play layout (ADR-0032) */}
+        <div>
+          <p className="mb-2 px-1 text-xs font-semibold" style={sectionLabel}>
+            PLAY LAYOUT
+          </p>
+          <div style={card}>
+            <PlayLayoutPicker />
           </div>
         </div>
 

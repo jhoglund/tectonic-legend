@@ -130,14 +130,14 @@ v1 surface set, after the prototype-vs-PRD scope triage of 2026-05-15 ([ADR-0011
 |---------|----------|
 | **Home** | Today's daily puzzle, "Resume" if a game is in progress, current stage chip, a "Welcome back" line after a 7+ day gap. v1 ships a simplified composition; refined later. |
 | **Difficulty picker** | Single entry point from Home — choose difficulty + grid size. Locked difficulties show what unlocks them. (v1 merges the prototype's separate New Game sheet and Practice tab into one surface.) |
-| **Solve view** | Board, technique chip, notes/clear/hint controls, share on solve. All solving states: fresh, cell-selected, notes, conflict, basic hint, contradiction stepper, pause, abandon. |
+| **Solve view** | Board, technique chip, notes/clear/hint controls, share on solve. All solving states: fresh, cell-selected, notes, conflict, basic hint, contradiction stepper, pause, abandon. Two layouts, Standard and Side keys, the second built for the left or right hand ([ADR-0032](docs/decisions/ADR-0032-side-keys-and-playing-hand.md)). |
 | **Solved** | Solve time, technique histogram, mastery chips earned, share button. No cohort/percentile comparison in v1 — that needs a backend. |
 | **Onboarding** | Newcomer welcome → guided tutorial puzzles. No account step. |
 | **Stage-up moment** | Single full-screen card per stage transition; tappable to dismiss. |
 | **Mastery moments** | Mid-solve chip when a technique crosses mastery + a post-solve mastery recognition. |
 | **Stats** | Three sections from §4. |
 | **Paywall** | Triggered on Hard tap and contradiction-hint tap. One component, two trigger copies. Built last, pre-soft-launch. |
-| **Settings** | Theme, sound, haptics, Restore Purchase, Manage Subscription, How to play, About. No account / sign-in. |
+| **Settings** | Play layout and playing hand, theme, sound, haptics, Restore Purchase, Manage Subscription, How to play, About. No account / sign-in. |
 
 **Navigation:** v1 tab bar is **Home / Stats / Settings** (three tabs — the prototype's Practice tab is merged into the difficulty picker).
 

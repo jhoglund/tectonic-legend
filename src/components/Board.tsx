@@ -108,6 +108,9 @@ interface BoardProps {
    *  around the board — shown while a hint is open so its cell
    *  references are easy to locate. */
   showCoordinates?: boolean;
+  /** Which edge the row numbers sit on. The Side keys layout moves them
+   *  away from keys standing on the left. */
+  rowNumberSide?: 'left' | 'right';
   /** Candidate-note reasoning to draw in the hint's target cell
    *  (ADR-0015). For a stepped pair-elimination hint, the caller passes
    *  the frame for the current step. */
@@ -146,6 +149,7 @@ export function Board({
   onCellClick,
   showErrors = false,
   showCoordinates = false,
+  rowNumberSide = 'left',
   hintNotes = null,
   compact = false,
   interactive = false,
@@ -343,7 +347,7 @@ export function Board({
 
   if (!showCoordinates) return boardGrid;
 
-  // Coordinate gutter — column letters above, row numbers to the left.
+  // Coordinate gutter — column letters above, row numbers beside it.
   // Both are absolutely positioned, so the board grid keeps the full
   // content width and stays aligned with the keypad and hint card
   // below; only `marginTop` makes vertical room for the letters.
@@ -383,7 +387,7 @@ export function Board({
           position: 'absolute',
           top: 0,
           bottom: 0,
-          right: '100%',
+          [rowNumberSide === 'left' ? 'right' : 'left']: '100%',
           width: BOARD_GUTTER,
           display: 'grid',
           gridTemplateRows: `repeat(${rows}, 1fr)`,

@@ -12,6 +12,7 @@ import { SolvedScreen } from './SolvedScreen';
 import { useGame } from '../hooks/useGame';
 import { analytics } from '../lib/analytics';
 import { useProfile } from '../lib/profileContext';
+import { usePlayLayout } from '../lib/playLayout';
 import { usePaywall } from '../lib/paywallContext';
 import { isPremium, isDeveloper } from '../lib/profile';
 import { useEffectiveDeveloper } from '../lib/devViewContext';
@@ -466,6 +467,7 @@ export function SolvingScreen({
     redo,
   ]);
 
+  const { layout, hand } = usePlayLayout();
   const playing = gameState !== null && !isGenerating && !solved;
 
   const timeStr = `${Math.floor(elapsed / 60)}:${String(elapsed % 60).padStart(2, '0')}`;
@@ -488,6 +490,125 @@ export function SolvingScreen({
     color: 'var(--brand-600)',
   };
 
+  // Side keys (ADR-0032): at rest its title and Pause sit low, over the
+  // toolbar, and go back to the nav bar while a hint card has that room.
+  const sideKeys = layout === 'side';
+  const titleBelow = sideKeys && playing && hint === null;
+
+  const pauseButton = (
+    <button
+      type="button"
+      onClick={() => setPaused(true)}
+      aria-label="Pause"
+      disabled={solved || isGenerating}
+      style={{ ...navIconBtn, opacity: solved || isGenerating ? 0.3 : 1 }}
+    >
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <rect x="6" y="5" width="4" height="14" rx="1" />
+        <rect x="14" y="5" width="4" height="14" rx="1" />
+      </svg>
+    </button>
+  );
+
+  const board = gameState && (
+    <Board
+      gameState={gameState}
+      selectedCell={selectedCell}
+      hint={hint}
+      cellOverlays={cellOverlays}
+      onCellClick={handleCellClick}
+      showErrors={showErrors}
+      showCoordinates={hint !== null}
+      rowNumberSide={sideKeys && hand === 'left' ? 'right' : 'left'}
+      hintNotes={hintNotes}
+      interactive
+    />
+  );
+
+  const hintCard = cardHint && (
+    <HintCard
+      badge={TECHNIQUE_LABEL[cardHint.type] ?? 'Hint'}
+      steps={cardSteps}
+      stepIndex={Math.min(chainStepIndex, cardSteps.length - 1)}
+      onStep={handleChainStep}
+      onCellRef={handleCellClick}
+    />
+  );
+
+  // The toolbar's buttons, in the Standard layout's order.
+  const tools = [
+    <button
+      key="notes"
+      type="button"
+      onClick={toggleNotes}
+      className={`solve-tool${notesMode ? ' is-active' : ''}`}
+    >
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 1 1 3.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" /></svg>
+      Notes
+    </button>,
+    <button
+      key="hint"
+      type="button"
+      onClick={() => (hint ? clearHint() : setHintMenuOpen(true))}
+      aria-label={hint ? 'Close hint' : undefined}
+      className={`solve-tool${hint ? ' is-open' : ''}`}
+    >
+      {hint ? (
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+      ) : (
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" /><circle cx="12" cy="17" r=".5" /></svg>
+      )}
+      Hint
+    </button>,
+    showingErrors ? (
+      <button
+        key="check"
+        type="button"
+        onClick={handleRemoveErrors}
+        className="solve-tool is-danger"
+      >
+        Remove
+      </button>
+    ) : (
+      <button
+        key="check"
+        type="button"
+        onClick={validate}
+        className={`solve-tool${
+          validateOk ? ' is-valid' : validateFade ? ' is-valid-fade' : showErrors ? ' is-active' : ''
+        }`}
+      >
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z" /></svg>
+        Check
+      </button>
+    ),
+    <button
+      key="clear"
+      type="button"
+      onClick={() => {
+        if (hasPlayerProgress()) setClearOpen(true);
+      }}
+      disabled={!hasPlayerProgress()}
+      className="solve-tool"
+      style={{ opacity: hasPlayerProgress() ? 1 : 0.5 }}
+    >
+      <svg width="16" height="16" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M216,207.833H130.344l34.729-34.73.017-.014.015-.017,56.553-56.553a24.03,24.03,0,0,0,0-33.941L176.403,37.323a24,24,0,0,0-33.941,0L85.903,93.882l-.01.01-.01.01L29.324,150.461a24,24,0,0,0,0,33.941l37.089,37.088a8,8,0,0,0,5.657,2.343H216a8,8,0,0,0,0-16ZM153.776,48.638a8,8,0,0,1,11.313,0l45.255,45.255a8.009,8.009,0,0,1,0,11.313l-50.911,50.911L102.865,99.549Z" /></svg>
+      Clear
+    </button>,
+    <button
+      key="undo"
+      type="button"
+      onClick={undo}
+      disabled={!canUndo}
+      aria-label="Undo"
+      className="solve-undo"
+    >
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <path transform="rotate(90 12 12)" fillRule="evenodd" clipRule="evenodd" d="M15 3.75A5.25 5.25 0 0 0 9.75 9v10.19l4.72-4.72a.75.75 0 1 1 1.06 1.06l-6 6a.75.75 0 0 1-1.06 0l-6-6a.75.75 0 1 1 1.06-1.06l4.72 4.72V9a6.75 6.75 0 0 1 13.5 0v3a.75.75 0 0 1-1.5 0V9c0-2.9-2.35-5.25-5.25-5.25Z" />
+      </svg>
+    </button>,
+  ];
+
   return (
     <div className={`flex flex-col${playing ? ' solve-screen' : ''}`}>
       {/* nav bar — the timer sits under the title, so the board starts
@@ -498,23 +619,25 @@ export function SolvingScreen({
             <path d="M15 18l-6-6 6-6" />
           </svg>
         </button>
-        <div className="absolute left-1/2 flex -translate-x-1/2 flex-col items-center whitespace-nowrap">
-          <span className="text-base leading-5 font-semibold" style={{ color: 'var(--text-primary)' }}>
-            {title}
-          </span>
-          {playing && (
-            <span
-              className="text-xs"
-              style={{
-                color: 'var(--text-tertiary)',
-                fontFamily: 'var(--font-mono)',
-                fontVariantNumeric: 'tabular-nums',
-              }}
-            >
-              {timeStr} · {cellsLeft} left
+        {!titleBelow && (
+          <div className="absolute left-1/2 flex -translate-x-1/2 flex-col items-center whitespace-nowrap">
+            <span className="text-base leading-5 font-semibold" style={{ color: 'var(--text-primary)' }}>
+              {title}
             </span>
-          )}
-        </div>
+            {playing && (
+              <span
+                className="text-xs"
+                style={{
+                  color: 'var(--text-tertiary)',
+                  fontFamily: 'var(--font-mono)',
+                  fontVariantNumeric: 'tabular-nums',
+                }}
+              >
+                {timeStr} · {cellsLeft} left
+              </span>
+            )}
+          </div>
+        )}
         <div className="flex items-center">
           {/* Developer tool — copy a shareable link to this exact puzzle
               state, so a questionable hint can be reproduced (ADR-0014). */}
@@ -549,18 +672,7 @@ export function SolvingScreen({
               {linkCopied ? 'Copied' : 'DEV'}
             </button>
           )}
-          <button
-            type="button"
-            onClick={() => setPaused(true)}
-            aria-label="Pause"
-            disabled={solved || isGenerating}
-            style={{ ...navIconBtn, opacity: solved || isGenerating ? 0.3 : 1 }}
-          >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-              <rect x="6" y="5" width="4" height="14" rx="1" />
-              <rect x="14" y="5" width="4" height="14" rx="1" />
-            </svg>
-          </button>
+          {titleBelow ? null : pauseButton}
         </div>
       </div>
 
@@ -584,22 +696,62 @@ export function SolvingScreen({
           getHintedCells={getHintedCells}
           onExit={onExit}
         />
+      ) : sideKeys ? (
+        <div
+          className="solve-side flex flex-1 flex-col px-4"
+          data-hand={hand}
+        >
+          {/* The room over the toolbar: the title at rest, the hint card
+              while one is open. Nothing below it moves (ADR-0032). */}
+          <div className="solve-side-top">
+            {hint ? (
+              <div className="solve-side-card">{hintCard}</div>
+            ) : (
+              <div className="solve-side-title">
+                <div>
+                  <p
+                    className="text-2xl font-semibold"
+                    style={{ color: 'var(--text-primary)' }}
+                  >
+                    {title}
+                  </p>
+                  <p
+                    className="text-sm"
+                    style={{
+                      color: 'var(--text-secondary)',
+                      fontFamily: 'var(--font-mono)',
+                      fontVariantNumeric: 'tabular-nums',
+                    }}
+                  >
+                    {timeStr} · {cellsLeft} left
+                  </p>
+                </div>
+                {pauseButton}
+              </div>
+            )}
+          </div>
+
+          {/* Notes and Hint sit by the playing thumb */}
+          <div className="flex w-full gap-2">
+            {hand === 'right' ? [...tools].reverse() : tools}
+          </div>
+
+          <div className="solve-side-play" style={{ paddingTop: BOARD_GUTTER }}>
+            <div
+              className="min-w-0 flex-1"
+              style={{ marginTop: hint ? `-${BOARD_GUTTER}` : 0 }}
+            >
+              {board}
+            </div>
+            <Keypad maxNumber={maxNumber} onNumber={handleNumberInput} vertical />
+          </div>
+        </div>
       ) : (
         <div className="flex flex-1 flex-col items-center gap-3 px-4">
           {/* The coordinate letters come and go with the hint. Their room
               stays, so the board does not drop when one opens. */}
           <div className="w-full" style={{ paddingTop: hint ? 0 : BOARD_GUTTER }}>
-            <Board
-              gameState={gameState}
-              selectedCell={selectedCell}
-              hint={hint}
-              cellOverlays={cellOverlays}
-              onCellClick={handleCellClick}
-              showErrors={showErrors}
-              showCoordinates={hint !== null}
-              hintNotes={hintNotes}
-              interactive
-            />
+            {board}
           </div>
 
           {/* number keys, and the hint card between them and its button */}
@@ -609,84 +761,13 @@ export function SolvingScreen({
           >
             <Keypad maxNumber={maxNumber} onNumber={handleNumberInput} />
             <div className="hint-room">
-              {cardHint && (
-                <HintCard
-                  badge={TECHNIQUE_LABEL[cardHint.type] ?? 'Hint'}
-                  steps={cardSteps}
-                  stepIndex={Math.min(chainStepIndex, cardSteps.length - 1)}
-                  onStep={handleChainStep}
-                  onCellRef={handleCellClick}
-                />
-              )}
+              {hintCard}
             </div>
           </div>
 
           {/* toolbar — Notes / Hint / Check / Clear, then a round Undo */}
           <div className="flex w-full gap-2">
-            <button
-              type="button"
-              onClick={toggleNotes}
-              className={`solve-tool${notesMode ? ' is-active' : ''}`}
-            >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 1 1 3.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" /></svg>
-              Notes
-            </button>
-            <button
-              type="button"
-              onClick={() => (hint ? clearHint() : setHintMenuOpen(true))}
-              aria-label={hint ? 'Close hint' : undefined}
-              className={`solve-tool${hint ? ' is-open' : ''}`}
-            >
-              {hint ? (
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
-              ) : (
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" /><circle cx="12" cy="17" r=".5" /></svg>
-              )}
-              Hint
-            </button>
-            {showingErrors ? (
-              <button
-                type="button"
-                onClick={handleRemoveErrors}
-                className="solve-tool is-danger"
-              >
-                Remove
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={validate}
-                className={`solve-tool${
-                  validateOk ? ' is-valid' : validateFade ? ' is-valid-fade' : showErrors ? ' is-active' : ''
-                }`}
-              >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z" /></svg>
-                Check
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => {
-                if (hasPlayerProgress()) setClearOpen(true);
-              }}
-              disabled={!hasPlayerProgress()}
-              className="solve-tool"
-              style={{ opacity: hasPlayerProgress() ? 1 : 0.5 }}
-            >
-              <svg width="16" height="16" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M216,207.833H130.344l34.729-34.73.017-.014.015-.017,56.553-56.553a24.03,24.03,0,0,0,0-33.941L176.403,37.323a24,24,0,0,0-33.941,0L85.903,93.882l-.01.01-.01.01L29.324,150.461a24,24,0,0,0,0,33.941l37.089,37.088a8,8,0,0,0,5.657,2.343H216a8,8,0,0,0,0-16ZM153.776,48.638a8,8,0,0,1,11.313,0l45.255,45.255a8.009,8.009,0,0,1,0,11.313l-50.911,50.911L102.865,99.549Z" /></svg>
-              Clear
-            </button>
-            <button
-              type="button"
-              onClick={undo}
-              disabled={!canUndo}
-              aria-label="Undo"
-              className="solve-undo"
-            >
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                <path transform="rotate(90 12 12)" fillRule="evenodd" clipRule="evenodd" d="M15 3.75A5.25 5.25 0 0 0 9.75 9v10.19l4.72-4.72a.75.75 0 1 1 1.06 1.06l-6 6a.75.75 0 0 1-1.06 0l-6-6a.75.75 0 1 1 1.06-1.06l4.72 4.72V9a6.75 6.75 0 0 1 13.5 0v3a.75.75 0 0 1-1.5 0V9c0-2.9-2.35-5.25-5.25-5.25Z" />
-              </svg>
-            </button>
+            {tools}
           </div>
 
           {/* what is left under the toolbar, until a hint card takes it */}

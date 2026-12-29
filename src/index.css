@@ -551,6 +551,68 @@
   cursor: default;
 }
 
+/* --- Side keys layout (ADR-0032) ------------------------------------
+   Everything the thumb needs rests on the tab bar: the board with the
+   number keys beside it, and the toolbar over them. The room left above
+   holds the title, or the hint card while one is open, so opening a hint
+   moves nothing the player taps. `data-hand` picks the keys' side. */
+.solve-side-top {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding-bottom: var(--space-3);
+}
+.solve-side-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.solve-side[data-hand='left'] .solve-side-title {
+  flex-direction: row-reverse;
+  text-align: right;
+}
+.solve-side .solve-tool { height: 44px; }
+.solve-side .solve-undo { width: 44px; height: 44px; }
+.solve-side-play {
+  display: flex;
+  gap: var(--space-2);
+}
+.solve-side[data-hand='left'] .solve-side-play { flex-direction: row-reverse; }
+.solve-keys-side {
+  flex: 0 0 52px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+/* The keys share the board's height, and never go under the touch minimum. */
+.solve-keys-side .solve-key {
+  height: auto;
+  min-height: 44px;
+}
+/* Room for four lines, more where the phone has it to spare. */
+.solve-side-card {
+  position: relative;
+  flex: 1 0 8.75rem;
+  max-height: 11rem;
+  animation: side-card-enter var(--motion-base);
+}
+/* Points down at the Hint button, second from the thumb's end. */
+.solve-side .hint-card::after {
+  left: calc((100% - 44px - 4 * var(--space-2)) * 0.375 + var(--space-2));
+}
+.solve-side[data-hand='right'] .hint-card::after {
+  left: auto;
+  right: calc((100% - 44px - 4 * var(--space-2)) * 0.375 + var(--space-2));
+  transform: translateX(50%) rotate(45deg);
+}
+@keyframes side-card-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
 /* State-change motion — graduated from the 2026-05-17 state-animations
    prototype. A player-entered value grows into place as its colour
    settles in. Consumed by Cell.tsx; durations are the categorical

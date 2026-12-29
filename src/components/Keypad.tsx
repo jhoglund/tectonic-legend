@@ -1,17 +1,20 @@
 interface KeypadProps {
   maxNumber: number;
   onNumber: (n: number) => void;
+  /** Stack the keys in a column beside the board (ADR-0032). */
+  vertical?: boolean;
 }
 
 /**
  * The number-entry keypad, 1..maxNumber: one row of equal rectangular
  * keys across the board's width. They lose some height while a hint card
  * is open (`.solve-slot` in index.css) and keep their shape. Undo lives in
- * the toolbar, and so does Clear.
+ * the toolbar, and so does Clear. In the Side keys layout they are a column
+ * as tall as the board.
  */
-export function Keypad({ maxNumber, onNumber }: KeypadProps) {
+export function Keypad({ maxNumber, onNumber, vertical = false }: KeypadProps) {
   return (
-    <div className="flex w-full shrink-0 gap-2">
+    <div className={vertical ? 'solve-keys-side' : 'flex w-full shrink-0 gap-2'}>
       {Array.from({ length: maxNumber }, (_, i) => i + 1).map((n) => (
         <button
           key={n}
