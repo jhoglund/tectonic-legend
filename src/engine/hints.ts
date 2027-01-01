@@ -570,6 +570,32 @@ function connected(
 }
 
 /**
+ * How `target` is connected to every one of `cells`, in words the board
+ * bears out: "touches both", "shares a cage with both", or the two
+ * named apart when neither covers them all. Being connected is not
+ * touching: a cage reaches further than one cell.
+ */
+function connectionPhrase(
+  target: { row: number; col: number },
+  cells: { row: number; col: number }[],
+  cellGroup: number[][],
+): string {
+  const touching = ({ row, col }: { row: number; col: number }): boolean =>
+    Math.abs(row - target.row) <= 1 && Math.abs(col - target.col) <= 1;
+  const sameCage = ({ row, col }: { row: number; col: number }): boolean =>
+    cellGroup[row][col] === cellGroup[target.row][target.col];
+  const all = cells.length === 1 ? 'it' : cells.length === 2 ? 'both' : 'all of them';
+  if (cells.every(touching)) return `touches ${all}`;
+  if (cells.every(sameCage)) return `shares a cage with ${all}`;
+  const names = (list: { row: number; col: number }[]): string =>
+    nameList(list.map(({ row, col }) => cellLabel(row, col)));
+  return (
+    `shares a cage with ${names(cells.filter(sameCage))} and ` +
+    `touches ${names(cells.filter((c) => !sameCage(c)))}`
+  );
+}
+
+/**
  * First strike justified by a **connected group** (§6a) — the general
  * form of the subset rule, and the one technique that reads across cage
  * boundaries.
@@ -653,14 +679,12 @@ function connectedGroupElimination(
           const names = combo.map(({ row: r, col: c }) => cellLabel(r, c));
           const vals = [...union].sort((a, b) => a - b).map(String);
           // Where `v` can still live inside the group. Every one of them
-          // touches the target — that is precisely why the strike is
+          // is connected to the target — that is precisely why the strike is
           // sound — and naming them is what makes the step followable.
           // Without this clause the sentence reads as a leap, because
           // the target need not see every member of the group.
           const homes = combo.filter(({ row: r, col: c }) => cands[r][c].has(v));
           const homeNames = homes.map(({ row: r, col: c }) => cellLabel(r, c));
-          const touches =
-            homes.length === 1 ? 'it' : homes.length === 2 ? 'both' : 'all of them';
           return {
             row: target.row,
             col: target.col,
@@ -669,7 +693,7 @@ function connectedGroupElimination(
               `Cells ${nameList(names)} see each other and can only hold ` +
               `${nameList(vals)} between them. The ${v} can only be in ` +
               `${orList(homeNames)}, and ${cellLabel(target.row, target.col)} ` +
-              `touches ${touches}.`,
+              `${connectionPhrase(target, homes, cellGroup)}.`,
             cells: stepCells(target, combo, [], cands),
             // The group's own candidates carry the first half of the
             // sentence; the cells outside the target's reach carry the
@@ -851,6 +875,70 @@ function elimSteps(
 }
 
 /**
+ * The whole placement in one claim, when one group makes it: a group of
+ * cells (§6a) that the cell sees in full and that uses up every
+ * candidate but one. Reads `candidates` as the board shows them, before
+ * any strike, so nothing has to be argued first (ADR-0028).
+ *
+ * Returns null when no single group does it, and the strikes then have
+ * to be walked through one by one.
+ */
+function oneGroupPlacement(
+  grid: number[][],
+  layout: PuzzleLayout,
+  candidates: Set<number>[][],
+  row: number,
+  col: number,
+  placed: number,
+): { reason: string; notes: HintNotes } | null {
+  const { cellGroup, rows, cols } = layout;
+  const target = { row, col };
+  const seen: { row: number; col: number }[] = [];
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      if (grid[r][c] === 0 && connected(target, { row: r, col: c }, cellGroup)) {
+        seen.push({ row: r, col: c });
+      }
+    }
+  }
+  const struck = [...candidates[row][col]]
+    .filter((v) => v !== placed)
+    .sort((a, b) => a - b);
+
+  for (const k of [2, 3]) {
+    const sized = seen.filter(({ row: r, col: c }) => candidates[r][c].size <= k);
+    for (const combo of combinations(sized, k)) {
+      const pairwise = combo.every((a, i) =>
+        combo.slice(i + 1).every((b) => connected(a, b, cellGroup)),
+      );
+      if (!pairwise) continue;
+      const union = new Set(combo.flatMap(({ row: r, col: c }) => [...candidates[r][c]]));
+      if (union.size !== k || !struck.every((v) => union.has(v))) continue;
+
+      const label = cellLabel(row, col);
+      const names = combo.map(({ row: r, col: c }) => cellLabel(r, c));
+      const vals = [...union].sort((a, b) => a - b).map(String);
+      const reason =
+        `Cells ${nameList(names)} see each other and can only hold ` +
+        `${nameList(vals)} between them. ${label} ` +
+        `${connectionPhrase(target, combo, cellGroup)}, so it cannot be ` +
+        `${orList(struck.map(String))}. That leaves ${label} with only ${placed}.`;
+      // With no strikes to replay, this is just the opening step, when
+      // filled cells have already taken some of the cage's values.
+      const notes = elimSteps(grid, layout, candidates, [], [], row, col, placed);
+      if (notes.kind !== 'steps') return null;
+      notes.steps.push({
+        crossed: struck,
+        reason,
+        cells: stepCells(target, combo, [], candidates),
+      });
+      return { reason, notes };
+    }
+  }
+  return null;
+}
+
+/**
  * Candidate-elimination loop over the deductive techniques (§6–§7).
  * Applies one sound strike at a time and returns the moment a strike
  * leaves a cell with one candidate, or a value with one home in its
@@ -886,6 +974,10 @@ function findDeductiveHint(
     // The struck cell may now be a naked single.
     if (cands[row][col].size === 1) {
       const placed = [...cands[row][col]][0];
+      const direct = oneGroupPlacement(grid, layout, candidates, row, col, placed);
+      if (direct) {
+        return { row, col, value: placed, type: 'pair_elimination', ...direct };
+      }
       // Everything the strikes on this cell quote, in the order it was
       // argued: the sentences the player is shown, nothing left on
       // trust (I16).

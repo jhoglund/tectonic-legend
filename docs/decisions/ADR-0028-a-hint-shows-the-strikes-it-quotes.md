@@ -50,6 +50,14 @@ placement has no walkthrough, so its prerequisites go in front of its reason as 
   contradiction fallback that [ADR-0021](ADR-0021-expert-is-deductive-not-search.md) got
   them off.
 
+## Amended 2027-01-01: one group is one step
+
+A walkthrough replayed every strike its sentences quoted, even when one sentence covered
+the whole placement. On a 6x12 board A1, A2 and B2 held 1, 2 and 4 between them and A3 saw
+all three, so A3 was 3. The hint took four steps, the first about B2. Now, when one group
+on the untouched board leaves the cell a single value, the hint makes that one claim. The
+rule above still holds: the sentence quotes nothing the player cannot see.
+
 ## Alternatives considered
 
 **Only offer a placement whose strikes hold against the untouched board.** Two lines in

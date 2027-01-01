@@ -298,8 +298,10 @@ describe('connected groups (cross-cage, solving-techniques §6a)', () => {
         const hint = findHint(grid, puzzle.layout);
         if (!hint || hint.value === 0) break;
         if (hint.reason.includes(CROSS_CAGE)) {
-          expect(hint.reason).toMatch(/The \d+ can only be in /);
-          expect(hint.reason).toMatch(/touches (it|both|all of them)\./);
+          // A cell that sees the whole group needs no homes named: no
+          // value of the group is left for it.
+          expect(hint.reason).toMatch(/The \d+ can only be in |, so it cannot be /);
+          expect(hint.reason).toMatch(/touches |shares a cage with /);
           checked++;
         }
         grid[hint.row][hint.col] = hint.value;
@@ -398,6 +400,74 @@ describe('connected groups (cross-cage, solving-techniques §6a)', () => {
     expect(losesF3).toBeGreaterThanOrEqual(0);
     expect(losesE1).toBeLessThan(concludes);
     expect(losesF3).toBeLessThan(concludes);
+  });
+
+  it('makes the placement in one step when one group does it', () => {
+    // Jonas's 6x12 board, 2027-01-01. A3 shares a cage with A1 and A2
+    // and touches B2, and those three use up 1, 2 and 4. The hint took
+    // four steps over it, the first about another cell, and said A3
+    // touches A1, which is two rows away.
+    const state = decodeState(
+      'LjghbbWIChgogKSTiBYQILSBAooKEDhhYIIGCAgkkCCDhAAgAEBCgQQCKGBgBJAGBAgIYCIG' +
+        'BB4geEBCBooCEGAl4YeCRBhoIaGGCBIQUIFBAwoaEEklIYUKFBgwIaIEiAYQUCDCAwQMGBgg' +
+        'YYGLUBhwIcIBiBAQQCECBwQcGA',
+    );
+    expect(state).not.toBeNull();
+    const hint = findHint(state!.grid, state!.puzzle.layout)!;
+    expect([hint.row, hint.col, hint.value]).toEqual([2, 0, 3]);
+    const steps = hint.notes?.kind === 'steps' ? hint.notes.steps : [];
+    expect(steps).toHaveLength(1);
+    expect(steps[0].crossed).toEqual([1, 2, 4]);
+    expect(steps[0].reason).toBe(
+      'Cells A1, A2 and B2 see each other and can only hold 1, 2 and 4 between them. ' +
+        'A3 shares a cage with A1 and A2 and touches B2, so it cannot be 1, 2 or 4. ' +
+        'That leaves A3 with only 3.',
+    );
+  });
+
+  it('only says a cell touches cells that are next to it', () => {
+    const at = (label: string) => [Number(label.slice(1)) - 1, label.charCodeAt(0) - 65];
+    const labels = (text: string) => text.match(/[A-Z]\d+/g) ?? [];
+    let checked = 0;
+    let shared = 0;
+    for (let seed = 1001; seed <= 1012; seed++) {
+      const puzzle = generatePuzzle(5, 5, 'expert', seed);
+      const grid = puzzle.clues.map((row) => [...row]);
+      for (let step = 0; step < 300; step++) {
+        const hint = findHint(grid, puzzle.layout);
+        if (!hint || hint.value === 0) break;
+        for (const { reason } of hint.notes?.kind === 'steps' ? hint.notes.steps : []) {
+          if (!reason.includes(CROSS_CAGE)) continue;
+          const group = labels(reason.split(' see each other')[0]);
+          const homes = reason.match(/can only be in ([^.]*?), and [A-Z]\d+ (?:touches|shares)/);
+          const all = homes ? labels(homes[1]) : group;
+          const link = reason.match(
+            /([A-Z]\d+) (?:shares a cage with (.*?))?(?: and )?(?:touches (.*?))?(?:, so it|\.)/g,
+          )!.find((m) => /touches|shares/.test(m))!;
+          const target = labels(link)[0]!;
+          const [r, c] = at(target);
+          const named = (part: string | undefined) =>
+            part === undefined ? [] : labels(part).length > 0 ? labels(part) : all;
+          const touches = named(link.match(/touches (.*)/)?.[1]);
+          const cage = named(link.match(/shares a cage with (.*?)(?= and touches|$)/)?.[1]);
+          expect([...touches, ...cage].sort()).toEqual([...all].sort());
+          for (const label of touches) {
+            const [tr, tc] = at(label);
+            expect(Math.max(Math.abs(tr - r), Math.abs(tc - c))).toBe(1);
+          }
+          for (const label of cage) {
+            const [tr, tc] = at(label);
+            expect(puzzle.layout.cellGroup[tr][tc]).toBe(puzzle.layout.cellGroup[r][c]);
+            shared++;
+          }
+          checked++;
+        }
+        grid[hint.row][hint.col] = hint.value;
+        if (grid.every((row) => row.every((v) => v !== 0))) break;
+      }
+    }
+    expect(checked).toBeGreaterThan(0);
+    expect(shared).toBeGreaterThan(0);
   });
 
   it('only groups a cell with cells it truly sees', () => {
