@@ -412,12 +412,17 @@ gives the resolution + copy rules regardless of tool.
 
 - **1024 × 1024 PNG, no alpha, no rounded corners** (iOS rounds it). sRGB or
   Display P3, < 1 MB.
-- The repo has `public/favicon.svg` and `public/icons.svg` — neither is an App
-  Store icon. A dedicated 1024² icon must be designed (Open Design) once the
-  brand mark exists (ADR-0006).
-- Capacitor: drop the generated icon set into
-  `ios/App/App/Assets.xcassets/AppIcon.appiconset/` (use `@capacitor/assets` or
-  `cap-asset-generator` to produce all sizes from the 1024² master).
+- **Done.** The icon is "F4 Numbered": cells 2, 4 and 1, with a tilted glass 3 dropping
+  into place. All sizes are in `ios/App/App/Assets.xcassets/AppIcon.appiconset/`; the
+  1024² master is `AppIcon-512@2x.png`.
+- The editable artwork and the other options are on the design canvas:
+  https://claude.ai/artifact/ATtrRDVtdGMa9bsVcE8H5F (private to Jonas).
+- `public/favicon.svg` is a simpler cut of the same icon: only the 3 keeps its digit, so it
+  reads at 16 px.
+- The launch screen centres the same mark (240 pt, light and dark) on the app's `surface`
+  colour, held in `LaunchGround.colorset`. Keep the image small: iOS refuses a launch
+  screen over 25 MB in memory and shows black, which the old 2732 px image did. The
+  simulator caches that failure until it restarts.
 
 ### 3.4 App preview video
 
