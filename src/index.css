@@ -651,6 +651,13 @@
   );
 }
 .solve-side.is-long .solve-side-card { flex-basis: 5.5rem; }
+/* The board leaves the card two lines of text. It rises over the nav bar for
+   the other two, on every step alike, so its step buttons stay put, and far
+   enough to hide the title there. */
+.solve-side.is-long .hint-card {
+  inset: auto 0 0;
+  height: max(100%, 9.125rem);
+}
 .solve-side.is-long .solve-side-top:has(.solve-side-card) { padding-bottom: var(--space-1); }
 .hint-card.has-close::after { display: none; }
 /* In the Standard layout it is drawn as tall as it can be with room left for

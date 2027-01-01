@@ -425,6 +425,60 @@ describe('connected groups (cross-cage, solving-techniques §6a)', () => {
     );
   });
 
+  it('says why every other cell of the cage is out before naming the only home', () => {
+    // Jonas's 6x12 board, 2027-01-01. 1 goes in F1 because C1, D1 and E1
+    // are all out. The hint argued C1 alone and jumped to "the only
+    // home", so he asked why 1 could not go in E1.
+    const state = decodeState(
+      'LmJIskKKChgoQKCGAk4bOEFAhQgIGGCRgtOJFC0gQJbRghgbOCFNshJIIBiB4QeIFBAQoEEB' +
+        'hswIeG3ggQYECBhAwoNJDBAQgWEAAgwbCCEhhYIWGABAIgCEEiBYtWIABsIoCG0ghIQcGGyR' +
+        'oIQEEi1wgcSWhBoYRJEAhAYcEA',
+    );
+    expect(state).not.toBeNull();
+    const hint = findHint(state!.grid, state!.puzzle.layout)!;
+    expect([hint.row, hint.col, hint.value]).toEqual([0, 5, 1]);
+    const steps = hint.notes?.kind === 'steps' ? hint.notes.steps : [];
+    expect(steps.map((s) => s.reason)).toEqual([
+      'In one cage, 1 can only go in D2 and E2, and each of those touches D1. So D1 cannot be 1.',
+      'In one cage, 1 can only go in D2 and E2, and each of those touches E1. So E1 cannot be 1.',
+      'Cells C2 and D2 see each other and can only hold 1 and 2 between them. ' +
+        'The 1 can only be in C2 or D2, and C1 touches both. So C1 cannot be 1.',
+      'C1, D1 and E1 cannot be 1. That makes F1 the only home for 1 in its cage.',
+    ]);
+  });
+
+  it('never claims an only home the walkthrough has not shown', () => {
+    let checked = 0;
+    for (let seed = 1001; seed <= 1012; seed++) {
+      const puzzle = generatePuzzle(5, 5, 'expert', seed);
+      const { groups, cellGroup, neighbors } = puzzle.layout;
+      const grid = puzzle.clues.map((row) => [...row]);
+      for (let step = 0; step < 300; step++) {
+        const hint = findHint(grid, puzzle.layout);
+        if (!hint || hint.value === 0) break;
+        if (hint.type === 'pair_elimination' && hint.reason.includes('the only home for')) {
+          const steps = hint.notes?.kind === 'steps' ? hint.notes.steps : [];
+          const cage = groups[cellGroup[hint.row][hint.col]].cells;
+          for (const { row, col } of cage) {
+            if (grid[row][col] !== 0 || (row === hint.row && col === hint.col)) continue;
+            const filled = neighbors[row][col].some(([r, c]) => grid[r][c] === hint.value);
+            const struck = steps.some((s) =>
+              s.cells.some(
+                (c) =>
+                  c.row === row && c.col === col && c.crossedCandidates?.includes(hint.value),
+              ),
+            );
+            expect(filled || struck).toBe(true);
+          }
+          checked++;
+        }
+        grid[hint.row][hint.col] = hint.value;
+        if (grid.every((row) => row.every((v) => v !== 0))) break;
+      }
+    }
+    expect(checked).toBeGreaterThan(0);
+  });
+
   it('only says a cell touches cells that are next to it', () => {
     const at = (label: string) => [Number(label.slice(1)) - 1, label.charCodeAt(0) - 65];
     const labels = (text: string) => text.match(/[A-Z]\d+/g) ?? [];

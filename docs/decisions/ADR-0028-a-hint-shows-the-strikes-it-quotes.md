@@ -58,6 +58,15 @@ all three, so A3 was 3. The hint took four steps, the first about B2. Now, when 
 on the untouched board leaves the cell a single value, the hint makes that one claim. The
 rule above still holds: the sentence quotes nothing the player cannot see.
 
+## Amended 2027-01-01: an only home is argued for the whole cage
+
+"That makes F1 the only home for 1 in its cage" is a claim about every open cell of the
+cage, but the hint argued only the last one to lose its 1. Jonas asked why 1 could not go
+in E1: the engine had ruled it out, and the text did not say so. The hint now shows every
+strike that took the value off a cell of the cage. That is too much for one message, so
+this placement is a walkthrough too, and its last step names the cells that are out and
+the home that is left.
+
 ## Alternatives considered
 
 **Only offer a placement whose strikes hold against the untouched board.** Two lines in

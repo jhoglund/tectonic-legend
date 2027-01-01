@@ -184,6 +184,10 @@ what its sentence reads (`Elimination.reads`), and a hint plays the strikes it q
 before it quotes them ([ADR-0028](../docs/decisions/ADR-0028-a-hint-shows-the-strikes-it-quotes.md)).
 The same holds for the hidden subset of §6 and the partial case of §6a.
 
+**"The only home" is a claim about the whole cage too.** When strikes leave a value one cell
+in its cage, the hint shows every strike that took the value off another cell of that cage,
+then names the home as its own last step.
+
 ---
 
 ## 8. Flip-flop / equality (advanced)

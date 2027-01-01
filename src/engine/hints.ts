@@ -798,6 +798,10 @@ function strikeArgument(log: Elimination[], shown: number[]): number[] {
  * strike on another cell crosses its value in *that* cell's note grid
  * and leaves the target's grid alone, because what it settles is that
  * other cell (I16).
+ *
+ * `conclusion` closes an argument made wholly about other cells: a value
+ * left with one home in its cage. Every strike is then a prerequisite,
+ * and the conclusion is a step of its own.
  */
 function elimSteps(
   grid: number[][],
@@ -808,6 +812,7 @@ function elimSteps(
   tr: number,
   tc: number,
   placed: number,
+  conclusion?: HintStep,
 ): HintNotes {
   const group = layout.groups[layout.cellGroup[tr][tc]];
   const cageSize = group.cells.length;
@@ -818,7 +823,7 @@ function elimSteps(
   for (let v = 1; v <= cageSize; v++) {
     if (!candidates[tr][tc].has(v)) initial.push(v);
   }
-  if (initial.length > 0) {
+  if (initial.length > 0 && !conclusion) {
     const verb = initial.length > 1 ? 'are' : 'is';
     // The filled cells doing the ruling out, so the first step can show
     // the player where each struck value already lives.
@@ -842,7 +847,7 @@ function elimSteps(
   // on as it stood one strike earlier.
   const live = candidates.map((row) => row.map((set) => new Set(set)));
   const inArgument = new Set(shown);
-  const last = shown[shown.length - 1];
+  const last = conclusion ? -1 : shown[shown.length - 1];
   for (let i = 0; i < log.length; i++) {
     const s = log[i];
     const before = [...live[s.row][s.col]].sort((a, b) => a - b);
@@ -871,7 +876,60 @@ function elimSteps(
     });
   }
 
+  if (conclusion) steps.push(conclusion);
   return { kind: 'steps', cageSize, steps, survivor: placed };
+}
+
+/**
+ * A placement made because `value` has one home left in its cage. The
+ * claim is about every open cell of the cage, so the walkthrough shows
+ * each strike that took the value off one of them, not only the strike
+ * that left the last home standing (ADR-0028).
+ */
+function onlyHomeHint(
+  grid: number[][],
+  layout: PuzzleLayout,
+  candidates: Set<number>[][],
+  log: Elimination[],
+  home: { row: number; col: number },
+  value: number,
+): Hint {
+  const { groups, cellGroup } = layout;
+  const cageId = cellGroup[home.row][home.col];
+  const cage = groups[cageId];
+  const shown = strikeArgument(
+    log,
+    log.flatMap((s, i) =>
+      s.value === value && cellGroup[s.row][s.col] === cageId ? [i] : [],
+    ),
+  );
+
+  // The cage as the walkthrough leaves it: only the strikes it showed.
+  const argued = candidates.map((row) => row.map((set) => new Set(set)));
+  for (const i of shown) argued[log[i].row][log[i].col].delete(log[i].value);
+
+  const others = cage.cells.filter(
+    ({ row, col }) =>
+      grid[row][col] === 0 && !(row === home.row && col === home.col),
+  );
+  const label = cellLabel(home.row, home.col);
+  const reason =
+    `${nameList(others.map(({ row, col }) => cellLabel(row, col)))} cannot be ` +
+    `${value}. That makes ${label} the only home for ${value} in its cage.`;
+  const crossed: number[] = [];
+  for (let v = 1; v <= cage.cells.length; v++) if (v !== value) crossed.push(v);
+
+  return {
+    row: home.row,
+    col: home.col,
+    value,
+    reason,
+    type: 'pair_elimination',
+    notes: elimSteps(
+      grid, layout, candidates, log, shown, home.row, home.col, value,
+      { crossed, reason, cells: stepCells(home, others, [], argued) },
+    ),
+  };
 }
 
 /**
@@ -1011,29 +1069,7 @@ function findDeductiveHint(
       );
       if (homes.length === 0) return null; // inconsistent — leave it be
       if (homes.length === 1) {
-        // This placement has no stepper to walk, so the strikes the
-        // sentence rests on go in front of it, in the order they were
-        // made. Opening on the conclusion would quote a cage the player
-        // still sees other homes in (I16).
-        const lead = strikeArgument(log, [log.length - 1])
-          .slice(0, -1)
-          .map(
-            (i) =>
-              `${log[i].detail} So ${cellLabel(log[i].row, log[i].col)} ` +
-              `cannot be ${log[i].value}.`,
-          )
-          .join(' ');
-        return {
-          row: homes[0].row,
-          col: homes[0].col,
-          value,
-          reason:
-            `${lead ? `${lead} ` : ''}${detail} That makes ` +
-            `${cellLabel(homes[0].row, homes[0].col)} the only home for ` +
-            `${value} in its cage.`,
-          type: 'pair_elimination',
-          notes: { kind: 'answer', value },
-        };
+        return onlyHomeHint(grid, layout, candidates, log, homes[0], value);
       }
     }
   }
