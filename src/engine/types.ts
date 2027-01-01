@@ -49,7 +49,7 @@ export interface GameState {
 
 export type Difficulty = 'easy' | 'medium' | 'hard' | 'expert';
 /** Puzzle sizes, smallest first, written as columns × rows. */
-export const GRID_SIZES = ['5x5', '4x8', '8x8'] as const;
+export const GRID_SIZES = ['5x5', '4x8', '8x8', '6x12'] as const;
 export type GridSize = (typeof GRID_SIZES)[number];
 export type HintMode = 'logic' | 'candidates' | 'reveal' | 'check' | 'why_not';
 

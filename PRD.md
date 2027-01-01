@@ -129,7 +129,7 @@ v1 surface set, after the prototype-vs-PRD scope triage of 2026-05-15 ([ADR-0011
 | Surface | Contents |
 |---------|----------|
 | **Home** | Today's daily puzzle, "Resume" if a game is in progress, current stage chip, a "Welcome back" line after a 7+ day gap. v1 ships a simplified composition; refined later. |
-| **Difficulty picker** | Single entry point from Home — choose difficulty + grid size (5×5, 4×8 or 8×8, [ADR-0033](docs/decisions/ADR-0033-4x8-grid.md)). Locked difficulties show what unlocks them. (v1 merges the prototype's separate New Game sheet and Practice tab into one surface.) |
+| **Difficulty picker** | Single entry point from Home — choose difficulty + grid size (5×5, 4×8, 8×8 or 6×12, [ADR-0033](docs/decisions/ADR-0033-4x8-grid.md), [ADR-0034](docs/decisions/ADR-0034-6x12-grid.md)). Locked difficulties show what unlocks them. (v1 merges the prototype's separate New Game sheet and Practice tab into one surface.) |
 | **Solve view** | Board, technique chip, notes/clear/hint controls, share on solve. All solving states: fresh, cell-selected, notes, conflict, basic hint, contradiction stepper, pause, abandon. Two layouts, Standard and Side keys, the second built for the left or right hand ([ADR-0032](docs/decisions/ADR-0032-side-keys-and-playing-hand.md)). |
 | **Solved** | Solve time, technique histogram, mastery chips earned, share button. No cohort/percentile comparison in v1 — that needs a backend. |
 | **Onboarding** | Newcomer welcome → guided tutorial puzzles. No account step. |

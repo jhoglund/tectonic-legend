@@ -36,5 +36,6 @@ describe('urlCodec', () => {
     expect(version(8, 8)).toBe(1);
     // Builds from before 4×8 turn away any version but 1.
     expect(version(8, 4)).toBe(2);
+    expect(version(12, 6)).toBe(2);
   }, 30000);
 });

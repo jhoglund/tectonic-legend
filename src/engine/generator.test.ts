@@ -80,6 +80,17 @@ describe('generatePuzzle', () => {
     }, 30000);
   }
 
+  for (const difficulty of ['easy', 'medium', 'hard', 'expert'] as const) {
+    it(`produces a valid, uniquely-solvable ${difficulty} 6x12`, () => {
+      const puzzle = generatePuzzle(12, 6, difficulty, 612);
+      expect(puzzle.layout.rows).toBe(12);
+      expect(puzzle.layout.cols).toBe(6);
+      expect(solutionIsValid(puzzle.solution, puzzle.layout)).toBe(true);
+      expect(countSolutions(puzzle.layout, puzzle.clues, 2)).toBe(1);
+      expect(gradeDifficulty(puzzle.layout, puzzle.clues)).toBe(difficulty);
+    }, 30000);
+  }
+
   it('keeps every cage within the 2..5 size bounds', () => {
     const puzzle = generatePuzzle(5, 5, 'easy');
     for (const group of puzzle.layout.groups) {

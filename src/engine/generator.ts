@@ -162,6 +162,9 @@ export function generateLayout(
   };
 }
 
+/** Carves to try on one filled large grid before filling another. */
+const LARGE_GRID_CARVES = 30;
+
 /**
  * Generate a complete valid Tectonic puzzle.
  */
@@ -188,8 +191,13 @@ export function generatePuzzle(
       const grid = fillGrid(layout);
       if (!grid) continue;
 
-      const puzzle = carveClues(layout, grid, difficulty);
-      if (puzzle) return puzzle;
+      // Filling a large grid takes some hundred times as long as carving it,
+      // so carve it more than once before giving it up. Small grids fill
+      // fast, and one carve each keeps every past daily puzzle the same.
+      for (let i = 0; i < (isLarge ? LARGE_GRID_CARVES : 1); i++) {
+        const puzzle = carveClues(layout, grid, difficulty);
+        if (puzzle) return puzzle;
+      }
     }
 
     throw new Error('Failed to generate puzzle — please try again');

@@ -498,6 +498,9 @@ export function SolvingScreen({
   // as well, which brings both nearer the thumb (ADR-0033).
   const tallBoard =
     gameState !== null && gameState.puzzle.layout.rows > gameState.puzzle.layout.cols;
+  // 6×12 fills the screen: in Side keys its hint card needs the toolbar's
+  // room too, and carries its own close button (ADR-0034).
+  const longBoard = gameState !== null && gameState.puzzle.layout.rows > 8;
   const titleBelow = sideKeys && playing && hint === null;
 
   const pauseButton = (
@@ -525,7 +528,7 @@ export function SolvingScreen({
       showErrors={showErrors}
       showCoordinates={hint !== null}
       rowNumberSide={sideKeys && hand === 'left' ? 'right' : 'left'}
-      fillWidth={sideKeys}
+      fillWidth={sideKeys || longBoard}
       hintNotes={hintNotes}
       interactive
     />
@@ -538,6 +541,7 @@ export function SolvingScreen({
       stepIndex={Math.min(chainStepIndex, cardSteps.length - 1)}
       onStep={handleChainStep}
       onCellRef={handleCellClick}
+      onClose={sideKeys && longBoard ? clearHint : undefined}
     />
   );
 
@@ -707,7 +711,7 @@ export function SolvingScreen({
         />
       ) : sideKeys ? (
         <div
-          className={`solve-side flex flex-1 flex-col px-4${tallBoard ? ' is-tall' : ''}`}
+          className={`solve-side flex flex-1 flex-col px-4${tallBoard ? ' is-tall' : ''}${longBoard ? ' is-long' : ''}`}
           data-hand={hand}
         >
           {/* The room over the toolbar: the title at rest, the hint card
@@ -741,9 +745,11 @@ export function SolvingScreen({
           </div>
 
           {/* Notes and Hint sit by the playing thumb */}
-          <div className="flex w-full gap-2">
-            {hand === 'right' ? [...sideTools].reverse() : sideTools}
-          </div>
+          {!(longBoard && hint) && (
+            <div className="flex w-full gap-2">
+              {hand === 'right' ? [...sideTools].reverse() : sideTools}
+            </div>
+          )}
 
           <div className="solve-side-play" style={{ paddingTop: BOARD_GUTTER }}>
             <div
@@ -762,7 +768,7 @@ export function SolvingScreen({
           {/* The coordinate letters come and go with the hint. Their room
               stays, so the board does not drop when one opens. */}
           <div className="w-full" style={{ paddingTop: hint ? 0 : BOARD_GUTTER }}>
-            {board}
+            {longBoard ? <div className="solve-long-board">{board}</div> : board}
           </div>
 
           {/* number keys, and the hint card between them and its button */}

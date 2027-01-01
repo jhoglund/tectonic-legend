@@ -640,10 +640,33 @@
   left: auto;
   right: calc((100% - 2 * var(--space-2)) / 6);
 }
+/* A 6×12 board (ADR-0034) takes all the height the title row and toolbar
+   leave, up to 44px cells. An open hint card covers both of those, so it
+   has its own close button and nothing to point at. */
+.solve-side.is-long {
+  --board-height: clamp(
+    22.25rem,
+    calc(100dvh - var(--solve-nav) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 10.75rem),
+    33rem
+  );
+}
+.solve-side.is-long .solve-side-card { flex-basis: 5.5rem; }
+.solve-side.is-long .solve-side-top:has(.solve-side-card) { padding-bottom: var(--space-1); }
+.hint-card.has-close::after { display: none; }
+/* In the Standard layout it is drawn as tall as it can be with room left for
+   the keys, a hint card and the toolbar, and no smaller than a square board. */
+.solve-long-board {
+  width: clamp(
+    50%,
+    calc((100dvh - var(--solve-nav) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 19.5rem) / 2),
+    16.5rem
+  );
+  margin-inline: auto;
+}
 /* Seven 44px keys and a readable card only just fit an iPhone SE. */
 @media (max-height: 700px) {
   .solve-side.is-tall .solve-keys-side { gap: var(--space-1); }
-  .solve-side.is-tall .solve-side-card { flex-basis: 6.5rem; }
+  .solve-side.is-tall:not(.is-long) .solve-side-card { flex-basis: 6.5rem; }
 }
 @keyframes side-card-enter {
   from {

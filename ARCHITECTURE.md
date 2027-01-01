@@ -123,7 +123,7 @@ still holds for multiplayer; single-user profile sync is the one exception.
 
 `urlCodec.encode(state) → base64url` produces a compact hash; `urlCodec.decode(hash) → state` round-trips. The hash carries:
 
-- Grid dimensions + group layout. The header names the size: version 1 for 5×5 and 8×8, version 2 for 4×8 (ADR-0033)
+- Grid dimensions + group layout. The header names the size: version 1 for 5×5 and 8×8, version 2 for 4×8 and 6×12 (ADR-0033, ADR-0034)
 - Clues
 - (For challenge links) the challenger's solve time
 

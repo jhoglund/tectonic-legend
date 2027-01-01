@@ -178,11 +178,13 @@ export function recordSolve(
     techniqueTally,
     isDailyPuzzle: outcome.isDailyPuzzle,
     errorsValidated: outcome.errorsValidated ?? 0,
-    // The profile syncs, and a build from before 4×8 has no par for it: the
-    // lookup would throw there. Carrying the par keeps it from looking.
-    ...(outcome.gridSize === '4x8' && {
-      parTimeMs: PAR_TIME_MS['4x8'][outcome.difficulty],
-    }),
+    // The profile syncs, and a build from before a size was added has no par
+    // for it: the lookup would throw there. Carrying the par keeps it from
+    // looking. The two square sizes were there from the start.
+    ...(outcome.gridSize !== '5x5' &&
+      outcome.gridSize !== '8x8' && {
+        parTimeMs: PAR_TIME_MS[outcome.gridSize][outcome.difficulty],
+      }),
   };
   const solveHistory = [...profile.solveHistory, record].slice(
     -SOLVE_HISTORY_CAP,

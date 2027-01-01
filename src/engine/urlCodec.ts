@@ -5,12 +5,13 @@ import { buildNeighborCache, buildCellGroupMap } from './validator';
 const DIFFICULTIES: Difficulty[] = ['easy', 'medium', 'hard', 'expert'];
 
 /** The grid each header (version and grid-type bit) stands for. Version 1 knew
- *  only the square grids; version 2 adds 4×8 (ADR-0033). A build that predates
+ *  only the square grids; version 2 adds 4×8 and 6×12 (ADR-0033, 0034). A build that predates
  *  a version turns its links away instead of reading them as another shape. */
 const GRID_BY_HEADER: { version: number; gridType: number; size: GridSize; rows: number; cols: number }[] = [
   { version: 1, gridType: 0, size: '5x5', rows: 5, cols: 5 },
   { version: 1, gridType: 1, size: '8x8', rows: 8, cols: 8 },
   { version: 2, gridType: 0, size: '4x8', rows: 8, cols: 4 },
+  { version: 2, gridType: 1, size: '6x12', rows: 12, cols: 6 },
 ];
 
 class BitWriter {

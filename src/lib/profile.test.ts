@@ -80,11 +80,12 @@ describe('recordSolve — technique counters', () => {
     expect(profile.techniques['naked-single'].usedCount).toBe(4);
   });
 
-  it('carries the par of a 4x8 solve, which older builds cannot look up', () => {
+  it('carries the par of the later sizes, which older builds cannot look up', () => {
     const par = (gridSize: SolveOutcome['gridSize']) =>
       recordSolve(defaultProfile(), nakedSingleSolve(1, { gridSize })).profile
         .solveHistory[0].parTimeMs;
     expect(par('4x8')).toBe(80_000);
+    expect(par('6x12')).toBe(210_000);
     expect(par('5x5')).toBeUndefined();
   });
 
