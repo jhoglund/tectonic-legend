@@ -12,6 +12,7 @@ import { SolvedScreen } from './SolvedScreen';
 import { useGame } from '../hooks/useGame';
 import { analytics } from '../lib/analytics';
 import { useProfile } from '../lib/profileContext';
+import { gridSizeLabel } from '../lib/gameState';
 import { usePlayLayout } from '../lib/playLayout';
 import { usePaywall } from '../lib/paywallContext';
 import { isPremium, isDeveloper } from '../lib/profile';
@@ -479,7 +480,7 @@ export function SolvingScreen({
   // before `useGame` holds anything (I13).
   const shownDifficulty = gameState ? difficulty : initialDifficulty;
   const shownGridSize = gameState ? gridSize : initialGridSize;
-  const title = `${DIFFICULTY_LABEL[shownDifficulty]} · ${shownGridSize === '5x5' ? '5×5' : '8×8'}`;
+  const title = `${DIFFICULTY_LABEL[shownDifficulty]} · ${gridSizeLabel(shownGridSize)}`;
 
   const navIconBtn: React.CSSProperties = {
     width: 40,
@@ -493,6 +494,10 @@ export function SolvingScreen({
   // Side keys (ADR-0032): at rest its title and Pause sit low, over the
   // toolbar, and go back to the nav bar while a hint card has that room.
   const sideKeys = layout === 'side';
+  // A narrow, tall board leaves its key column long enough for Undo and Notes
+  // as well, which brings both nearer the thumb (ADR-0033).
+  const tallBoard =
+    gameState !== null && gameState.puzzle.layout.rows > gameState.puzzle.layout.cols;
   const titleBelow = sideKeys && playing && hint === null;
 
   const pauseButton = (
@@ -520,6 +525,7 @@ export function SolvingScreen({
       showErrors={showErrors}
       showCoordinates={hint !== null}
       rowNumberSide={sideKeys && hand === 'left' ? 'right' : 'left'}
+      fillWidth={sideKeys}
       hintNotes={hintNotes}
       interactive
     />
@@ -608,6 +614,9 @@ export function SolvingScreen({
       </svg>
     </button>,
   ];
+
+  const [notesTool, hintTool, checkTool, clearTool, undoTool] = tools;
+  const sideTools = tallBoard ? [hintTool, checkTool, clearTool] : tools;
 
   return (
     <div className={`flex flex-col${playing ? ' solve-screen' : ''}`}>
@@ -698,7 +707,7 @@ export function SolvingScreen({
         />
       ) : sideKeys ? (
         <div
-          className="solve-side flex flex-1 flex-col px-4"
+          className={`solve-side flex flex-1 flex-col px-4${tallBoard ? ' is-tall' : ''}`}
           data-hand={hand}
         >
           {/* The room over the toolbar: the title at rest, the hint card
@@ -733,17 +742,19 @@ export function SolvingScreen({
 
           {/* Notes and Hint sit by the playing thumb */}
           <div className="flex w-full gap-2">
-            {hand === 'right' ? [...tools].reverse() : tools}
+            {hand === 'right' ? [...sideTools].reverse() : sideTools}
           </div>
 
           <div className="solve-side-play" style={{ paddingTop: BOARD_GUTTER }}>
             <div
-              className="min-w-0 flex-1"
+              className="solve-side-board"
               style={{ marginTop: hint ? `-${BOARD_GUTTER}` : 0 }}
             >
               {board}
             </div>
-            <Keypad maxNumber={maxNumber} onNumber={handleNumberInput} vertical />
+            <Keypad maxNumber={maxNumber} onNumber={handleNumberInput} vertical>
+              {tallBoard && [undoTool, notesTool]}
+            </Keypad>
           </div>
         </div>
       ) : (

@@ -1,6 +1,7 @@
 import { useEscapeKey } from '../hooks/useEscapeKey';
 import { useState } from 'react';
-import type { Difficulty, GridSize } from '../engine/types';
+import { type Difficulty, GRID_SIZES, type GridSize } from '../engine/types';
+import { gridSizeLabel } from '../lib/gameState';
 import {
   DIFFICULTY_UNLOCK,
   isDifficultyUnlocked,
@@ -106,7 +107,7 @@ export function DifficultyPicker({
           className="mb-4 flex gap-1 p-1"
           style={{ background: 'var(--surface-track)', borderRadius: 'var(--radius-button)' }}
         >
-          {(['5x5', '8x8'] as GridSize[]).map((s) => {
+          {GRID_SIZES.map((s) => {
             const active = size === s;
             return (
               <button
@@ -121,7 +122,7 @@ export function DifficultyPicker({
                   boxShadow: active ? 'var(--shadow-cell)' : 'none',
                 }}
               >
-                {s === '5x5' ? '5×5' : '8×8'}
+                {gridSizeLabel(s)}
               </button>
             );
           })}

@@ -3,6 +3,7 @@ import {
   type TechniqueName,
   type TechniqueMastery,
   type PlayerStage,
+  PAR_TIME_MS,
   TECHNIQUE_NAMES,
   TUTORIALS_TO_BEGINNER,
   emptyMastery,
@@ -177,6 +178,11 @@ export function recordSolve(
     techniqueTally,
     isDailyPuzzle: outcome.isDailyPuzzle,
     errorsValidated: outcome.errorsValidated ?? 0,
+    // The profile syncs, and a build from before 4×8 has no par for it: the
+    // lookup would throw there. Carrying the par keeps it from looking.
+    ...(outcome.gridSize === '4x8' && {
+      parTimeMs: PAR_TIME_MS['4x8'][outcome.difficulty],
+    }),
   };
   const solveHistory = [...profile.solveHistory, record].slice(
     -SOLVE_HISTORY_CAP,

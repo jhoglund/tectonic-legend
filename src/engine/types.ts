@@ -48,7 +48,9 @@ export interface GameState {
 }
 
 export type Difficulty = 'easy' | 'medium' | 'hard' | 'expert';
-export type GridSize = '5x5' | '8x8';
+/** Puzzle sizes, smallest first, written as columns × rows. */
+export const GRID_SIZES = ['5x5', '4x8', '8x8'] as const;
+export type GridSize = (typeof GRID_SIZES)[number];
 export type HintMode = 'logic' | 'candidates' | 'reveal' | 'check' | 'why_not';
 
 export function posKey(row: number, col: number): string {

@@ -1,4 +1,4 @@
-import type { Difficulty, GameState, GridSize } from '../engine/types';
+import { type Difficulty, type GameState, GRID_SIZES, type GridSize } from '../engine/types';
 import { encodeState, decodeState } from '../engine/urlCodec';
 import { createGameState } from './gameState';
 
@@ -54,7 +54,7 @@ function isUnresolvedPuzzle(value: unknown): value is UnresolvedPuzzle {
       v.difficulty === 'medium' ||
       v.difficulty === 'hard' ||
       v.difficulty === 'expert') &&
-    (v.gridSize === '5x5' || v.gridSize === '8x8') &&
+    GRID_SIZES.includes(v.gridSize as GridSize) &&
     typeof v.isDailyPuzzle === 'boolean' &&
     typeof v.createdAt === 'string' &&
     typeof v.updatedAt === 'string' &&

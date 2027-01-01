@@ -1,8 +1,12 @@
+import type { ReactNode } from 'react';
+
 interface KeypadProps {
   maxNumber: number;
   onNumber: (n: number) => void;
   /** Stack the keys in a column beside the board (ADR-0032). */
   vertical?: boolean;
+  /** Buttons that stand over the numbers in that column. */
+  children?: ReactNode;
 }
 
 /**
@@ -12,9 +16,10 @@ interface KeypadProps {
  * the toolbar, and so does Clear. In the Side keys layout they are a column
  * as tall as the board.
  */
-export function Keypad({ maxNumber, onNumber, vertical = false }: KeypadProps) {
+export function Keypad({ maxNumber, onNumber, vertical = false, children }: KeypadProps) {
   return (
     <div className={vertical ? 'solve-keys-side' : 'flex w-full shrink-0 gap-2'}>
+      {children}
       {Array.from({ length: maxNumber }, (_, i) => i + 1).map((n) => (
         <button
           key={n}

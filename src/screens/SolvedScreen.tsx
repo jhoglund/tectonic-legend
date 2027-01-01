@@ -8,6 +8,7 @@ import {
   TonalCard,
 } from '../components/MaterialSurfaces';
 import type { GameState, Difficulty, GridSize } from '../engine/types';
+import { gridSizeLabel } from '../lib/gameState';
 import { useProfile } from '../lib/profileContext';
 import { analytics } from '../lib/analytics';
 import { buildShareText, shareGrid } from '../lib/shareArtifact';
@@ -214,7 +215,7 @@ export function SolvedScreen({
         </div>
         <div className="px-6 pb-8 pt-2">
           <p className="text-xs font-medium uppercase" style={{ letterSpacing: '0.06em', opacity: 0.8 }}>
-            {DIFFICULTY_LABEL[difficulty]} · {gridSize === '5x5' ? '5×5' : '8×8'}
+            {DIFFICULTY_LABEL[difficulty]} · {gridSizeLabel(gridSize)}
           </p>
           <h1 className="mt-2 text-3xl font-semibold">{resultTitle}</h1>
           <p className="mt-1 text-sm" style={{ opacity: 0.86 }}>

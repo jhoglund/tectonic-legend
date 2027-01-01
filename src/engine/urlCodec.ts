@@ -4,6 +4,15 @@ import { buildNeighborCache, buildCellGroupMap } from './validator';
 
 const DIFFICULTIES: Difficulty[] = ['easy', 'medium', 'hard', 'expert'];
 
+/** The grid each header (version and grid-type bit) stands for. Version 1 knew
+ *  only the square grids; version 2 adds 4×8 (ADR-0033). A build that predates
+ *  a version turns its links away instead of reading them as another shape. */
+const GRID_BY_HEADER: { version: number; gridType: number; size: GridSize; rows: number; cols: number }[] = [
+  { version: 1, gridType: 0, size: '5x5', rows: 5, cols: 5 },
+  { version: 1, gridType: 1, size: '8x8', rows: 8, cols: 8 },
+  { version: 2, gridType: 0, size: '4x8', rows: 8, cols: 4 },
+];
+
 class BitWriter {
   private bytes: number[] = [];
   private current = 0;
@@ -122,11 +131,11 @@ export function encodeState(
   const w = new BitWriter();
 
   // Byte 0: version(4) | gridType(1) | difficulty(2) | reserved(1)
-  const version = 1;
-  const gridType = rows === 8 ? 1 : 0;
+  const header = GRID_BY_HEADER.find((h) => h.rows === rows && h.cols === cols);
+  if (!header) throw new Error(`No share format for a ${cols}×${rows} grid`);
   const diffIdx = DIFFICULTIES.indexOf(difficulty);
-  w.write(version, 4);
-  w.write(gridType, 1);
+  w.write(header.version, 4);
+  w.write(header.gridType, 1);
   w.write(diffIdx, 2);
   w.write(0, 1);
 
@@ -148,16 +157,14 @@ export function decodeState(encoded: string): EncodedState | null {
     const rd = new BitReader(bytes);
 
     const version = rd.read(4);
-    if (version !== 1) return null;
-
     const gridType = rd.read(1);
     const diffIdx = rd.read(2);
     rd.read(1); // reserved
 
-    const rows = gridType === 1 ? 8 : 5;
-    const cols = rows;
+    const header = GRID_BY_HEADER.find((h) => h.version === version && h.gridType === gridType);
+    if (!header) return null;
+    const { rows, cols, size: gridSize } = header;
     const difficulty = DIFFICULTIES[diffIdx];
-    const gridSize: GridSize = gridType === 1 ? '8x8' : '5x5';
 
     const cellGroupIds: number[][] = Array.from({ length: rows }, () => Array(cols).fill(0));
     const clues: number[][] = Array.from({ length: rows }, () => Array(cols).fill(0));

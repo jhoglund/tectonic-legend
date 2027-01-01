@@ -112,9 +112,11 @@ export const DEPTH = {
 
 /** First-draft par solve times in ms, keyed by difficulty × grid size.
  *  Used by the depth score's QUALITY time term when a SolveRecord
- *  doesn't carry its own `parTimeMs`. Soft-launch data tunes this. */
+ *  doesn't carry its own `parTimeMs`. Soft-launch data tunes this. 4×8 is
+ *  placed between the square sizes by its cell count. */
 export const PAR_TIME_MS: Record<GridSize, Record<Difficulty, number>> = {
   '5x5': { easy: 60_000, medium: 120_000, hard: 240_000, expert: 480_000 },
+  '4x8': { easy: 80_000, medium: 160_000, hard: 320_000, expert: 640_000 },
   '8x8': { easy: 180_000, medium: 360_000, hard: 720_000, expert: 1_440_000 },
 };
 

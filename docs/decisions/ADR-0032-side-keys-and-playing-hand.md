@@ -42,6 +42,7 @@ learn.
 
 **Taller, narrower grids** (6×12, 4×8) with side keys. 6×12 brings the stretch back
 (about 101 mm). 4×8 reaches no better than 8×8 (about 80 mm) and halves the puzzle.
+[ADR-0033](ADR-0033-4x8-grid.md) later added 4×8 for its larger cells.
 
 ## Consequences
 

@@ -80,6 +80,14 @@ describe('recordSolve — technique counters', () => {
     expect(profile.techniques['naked-single'].usedCount).toBe(4);
   });
 
+  it('carries the par of a 4x8 solve, which older builds cannot look up', () => {
+    const par = (gridSize: SolveOutcome['gridSize']) =>
+      recordSolve(defaultProfile(), nakedSingleSolve(1, { gridSize })).profile
+        .solveHistory[0].parTimeMs;
+    expect(par('4x8')).toBe(80_000);
+    expect(par('5x5')).toBeUndefined();
+  });
+
   it('derives hintsUsed as the assisted (non-self-applied) moves', () => {
     const { profile } = recordSolve(defaultProfile(), nakedSingleSolve(2));
     expect(profile.solveHistory).toHaveLength(1);

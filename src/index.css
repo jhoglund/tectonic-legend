@@ -574,8 +574,13 @@
 }
 .solve-side .solve-tool { height: 44px; }
 .solve-side .solve-undo { width: 44px; height: 44px; }
+.solve-side-board {
+  flex: 1;
+  min-width: 0;
+}
 .solve-side-play {
   display: flex;
+  justify-content: flex-end;
   gap: var(--space-2);
 }
 .solve-side[data-hand='left'] .solve-side-play { flex-direction: row-reverse; }
@@ -605,6 +610,40 @@
   left: auto;
   right: calc((100% - 44px - 4 * var(--space-2)) * 0.375 + var(--space-2));
   transform: translateX(50%) rotate(45deg);
+}
+/* A 4×8 board (ADR-0033) is sized by height: 52px cells where the phone has
+   the room, less where the toolbar and a hint card need it. Undo and Notes
+   head its key column, so the toolbar is three buttons with Hint at the
+   thumb's end. */
+.solve-side.is-tall {
+  --board-height: clamp(
+    20.75rem,
+    calc(100dvh - var(--solve-nav) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 16.2rem),
+    26rem
+  );
+}
+.solve-side.is-tall .solve-side-board { flex: 0 0 calc(var(--board-height) / 2); }
+.solve-side.is-tall .solve-keys-side { flex-basis: 64px; }
+.solve-side.is-tall .solve-keys-side :is(.solve-tool, .solve-undo) {
+  flex: 1;
+  width: auto;
+  height: auto;
+  min-height: 44px;
+  border-radius: var(--radius-card);
+}
+.solve-side.is-tall .solve-keys-side .solve-tool {
+  flex-direction: column;
+  gap: 2px;
+}
+.solve-side.is-tall .hint-card::after { left: calc((100% - 2 * var(--space-2)) / 6); }
+.solve-side.is-tall[data-hand='right'] .hint-card::after {
+  left: auto;
+  right: calc((100% - 2 * var(--space-2)) / 6);
+}
+/* Seven 44px keys and a readable card only just fit an iPhone SE. */
+@media (max-height: 700px) {
+  .solve-side.is-tall .solve-keys-side { gap: var(--space-1); }
+  .solve-side.is-tall .solve-side-card { flex-basis: 6.5rem; }
 }
 @keyframes side-card-enter {
   from {

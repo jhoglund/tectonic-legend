@@ -68,3 +68,4 @@ The decision itself. 1–3 sentences.
 | [0030](ADR-0030-hint-card-takes-the-keypads-place.md) | The hint card takes the keypad's place | Superseded by ADR-0031 |
 | [0031](ADR-0031-number-keys-stay-under-a-hint.md) | The number keys stay while a hint is open | Accepted |
 | [0032](ADR-0032-side-keys-and-playing-hand.md) | A Side keys layout, for either hand | Accepted |
+| [0033](ADR-0033-4x8-grid.md) | A 4×8 grid | Accepted |

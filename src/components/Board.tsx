@@ -111,6 +111,10 @@ interface BoardProps {
   /** Which edge the row numbers sit on. The Side keys layout moves them
    *  away from keys standing on the left. */
   rowNumberSide?: 'left' | 'right';
+  /** A board taller than it is wide is drawn to fit a square as wide as its
+   *  container, centred, so it takes no more height than a square board. Set
+   *  this when the container already has the board's own shape. */
+  fillWidth?: boolean;
   /** Candidate-note reasoning to draw in the hint's target cell
    *  (ADR-0015). For a stepped pair-elimination hint, the caller passes
    *  the frame for the current step. */
@@ -150,6 +154,7 @@ export function Board({
   showErrors = false,
   showCoordinates = false,
   rowNumberSide = 'left',
+  fillWidth = false,
   hintNotes = null,
   compact = false,
   interactive = false,
@@ -176,8 +181,10 @@ export function Board({
   }, [interactive, selectedCell]);
 
   const groupColors = useMemo(() => colorGroups(layout), [layout]);
+  const boardWidth = fillWidth || cols >= rows ? '100%' : `${(cols / rows) * 100}%`;
   const boardStyle: CSSProperties & Record<string, string> = {
-    width: '100%',
+    width: showCoordinates ? '100%' : boardWidth,
+    marginInline: 'auto',
     gridTemplateColumns: `repeat(${cols}, 1fr)`,
     borderRadius: 'var(--radius-card)',
     overflow: 'hidden',
@@ -361,7 +368,12 @@ export function Board({
   };
 
   return (
-    <div style={{ position: 'relative', width: '100%', marginTop: BOARD_GUTTER }}>
+    <div style={{
+        position: 'relative',
+        width: boardWidth,
+        marginInline: 'auto',
+        marginTop: BOARD_GUTTER,
+      }}>
       <div
         aria-hidden="true"
         style={{

@@ -1,8 +1,15 @@
 import type { GameState, GridSize, Puzzle } from '../engine/types';
 import { findErrors, isSolved } from '../engine/validator';
 
+/** `[rows, cols]` for a size, which is itself written columns first. */
 export function gridSizeDimensions(size: GridSize): [number, number] {
-  return size === '8x8' ? [8, 8] : [5, 5];
+  const [cols, rows] = size.split('x').map(Number);
+  return [rows, cols];
+}
+
+/** A size as the player reads it, e.g. "4×8". */
+export function gridSizeLabel(size: GridSize): string {
+  return size.replace('x', '×');
 }
 
 export function createGameState(
