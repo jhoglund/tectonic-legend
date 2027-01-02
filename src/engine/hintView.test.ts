@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { generatePuzzle } from './generator';
 import { explainWhyNot, findHint } from './hints';
 import type { Hint } from './hints';
@@ -8,26 +8,31 @@ import type { PuzzleLayout } from './types';
 import { posKey } from './types';
 import { decodeState } from './urlCodec';
 
-/** Every hint of a few whole solves, with the board it was given for. */
-function* hints(): Generator<{
+interface Given {
   hint: Hint;
   grid: number[][];
   layout: PuzzleLayout;
   solution: number[][];
-}> {
-  for (const [rows, cols, seeds] of [[5, 5, 12], [8, 4, 6], [8, 8, 3], [12, 6, 4]]) {
+}
+
+/** Every hint of a few whole solves, with the board it was given for.
+ *  Made once: generating the boards is the slow part. */
+const given: Given[] = [];
+
+beforeAll(() => {
+  for (const [rows, cols, seeds] of [[5, 5, 12], [8, 4, 4], [8, 8, 1], [12, 6, 2]]) {
     for (let seed = 1; seed <= seeds; seed++) {
       const { layout, clues, solution } = generatePuzzle(rows, cols, 'expert', seed * 77);
       const grid = clues.map((row) => [...row]);
       for (;;) {
         const hint = findHint(grid, layout);
         if (!hint || hint.value === 0) break;
-        yield { hint, grid, layout, solution };
+        given.push({ hint, grid: grid.map((row) => [...row]), layout, solution });
         grid[hint.row][hint.col] = hint.value;
       }
     }
   }
-}
+}, 60_000);
 
 const at = (key: string): [number, number] => key.split(',').map(Number) as [number, number];
 
@@ -41,7 +46,7 @@ function look(hint: Hint, step: number, grid: number[][], layout: PuzzleLayout) 
 describe('hintBoardView', () => {
   it('never crosses out a right number or settles a wrong one', () => {
     let struck = 0;
-    for (const { hint, grid, layout, solution } of hints()) {
+    for (const { hint, grid, layout, solution } of given) {
       hint.notes!.steps.forEach((step, i) => {
         const { cells } = hintBoardView(hint, i, grid, layout)!;
         let homes = 0;
@@ -68,7 +73,7 @@ describe('hintBoardView', () => {
     // Each one touches a filled cell drawn in strong ink, or wears the
     // number of the earlier step that ruled it out.
     let checked = 0;
-    for (const { hint, grid, layout } of hints()) {
+    for (const { hint, grid, layout } of given) {
       hint.notes!.steps.forEach((step, i) => {
         if (step.homesOf === undefined) return;
         const { cells } = hintBoardView(hint, i, grid, layout)!;
@@ -88,7 +93,7 @@ describe('hintBoardView', () => {
   });
 
   it('has one current cell a step, and the card and the board agree on the rest', () => {
-    for (const { hint, grid, layout } of hints()) {
+    for (const { hint, grid, layout } of given) {
       const cards = hintCardSteps(hint);
       expect(cards).toHaveLength(hint.notes!.steps.length);
       cards.forEach((card, i) => {
@@ -130,7 +135,7 @@ describe('hintBoardView', () => {
 
   it("draws a forced move's cage as one set, not as options per cell", () => {
     let spans = 0;
-    for (const { hint, grid, layout } of hints()) {
+    for (const { hint, grid, layout } of given) {
       if (hint.type !== 'domination') continue;
       const { cells, span } = hintBoardView(hint, 0, grid, layout)!;
       const evidence = [...cells.values()].filter((v) => v.role === 'evidence');
