@@ -4,7 +4,7 @@
 > onto the Apple App Store. Pairs with [`docs/backlog.md`](backlog.md) Phase 5.
 >
 > **Status:** Pre-submission, but much further along than the first draft assumed.
-> The iOS shell is scaffolded and **build 20 is on TestFlight**; the paywall is built
+> The iOS shell is scaffolded and **build 21 is on TestFlight**; the paywall is built
 > and wired. What remains is Apple-account work, assets, and the privacy artifacts.
 > Sections 3 onward are still plan, not record.
 >
@@ -26,9 +26,9 @@ document, this section wins.*
 
 - **Platform:** Vite 8 + React 19 + TypeScript, wrapped by **Capacitor 8** (SPM-based,
   no CocoaPods). `ios/App/App.xcodeproj` exists, bundle id
-  **`com.jhoglund.tectonic`**, marketing version **1.0**, build **20**, App Store
-  Connect Apple ID **6772733743**. Build 20 was uploaded to TestFlight on 2027-01-01,
-  with "only home" hints argued for the whole cage (ADR-0028) and a taller 6×12 hint card. Upload path: `npm run sync:ios`, then `xcodebuild` archive and
+  **`com.jhoglund.tectonic`**, marketing version **1.0**, build **21**, App Store
+  Connect Apple ID **6772733743**. Build 21 was uploaded to TestFlight on 2027-01-02,
+  with the redrawn hints: one meaning per colour, numbered steps and ruled-out numbers (ADR-0035). Upload path: `npm run sync:ios`, then `xcodebuild` archive and
   export with `ios/ExportOptions.plist`, then `xcrun altool --upload-app` with the App
   Store Connect API key, which does not expire the way the cached Xcode account does. Web also deploys to GitHub Pages on
   every push to `main`.

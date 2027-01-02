@@ -286,8 +286,8 @@ Queued 2026-05-17. Concrete improvement tasks — not yet scheduled into a phase
   the step. While a hint is open the cages now lose their colour, the current cell is black,
   its evidence is blue, earlier results are grey and pretend numbers amber, all with large
   numbers, and steps are numbered on the board and in the card. Every hint type uses it, in
-  light and dark. [ADR-0035](decisions/ADR-0035-one-meaning-per-hint-colour.md). Not on
-  TestFlight yet.
+  light and dark. [ADR-0035](decisions/ADR-0035-one-meaning-per-hint-colour.md). On
+  TestFlight since build 21.
 
 ---
 
