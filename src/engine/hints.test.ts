@@ -259,7 +259,7 @@ describe('connected groups (cross-cage, solving-techniques §6a)', () => {
   // cell seeing them loses them. Its hint text is distinctive, which is
   // what lets us assert the technique actually fires rather than just
   // that the board solved.
-  const CROSS_CAGE = 'see each other and can only hold';
+  const CROSS_CAGE = 'so they must be ';
 
   it('fires on real Expert boards and never leaves one unsolved', () => {
     let boardsWhereItFired = 0;
@@ -419,7 +419,7 @@ describe('connected groups (cross-cage, solving-techniques §6a)', () => {
     expect(steps).toHaveLength(1);
     expect(steps[0].crossed).toEqual([1, 2, 4]);
     expect(steps[0].reason).toBe(
-      'Cells A1, A2 and B2 see each other and can only hold 1, 2 and 4 between them. ' +
+      'A1, A2 and B2 all touch each other, so they must be 1, 2 and 4 in some order. ' +
         'A3 shares a cage with A1 and A2 and touches B2, so it cannot be 1, 2 or 4. ' +
         'That leaves A3 with only 3.',
     );
@@ -441,7 +441,7 @@ describe('connected groups (cross-cage, solving-techniques §6a)', () => {
     expect(steps.map((s) => s.reason)).toEqual([
       'In one cage, 1 can only go in D2 and E2, and each of those touches D1. So D1 cannot be 1.',
       'In one cage, 1 can only go in D2 and E2, and each of those touches E1. So E1 cannot be 1.',
-      'Cells C2 and D2 see each other and can only hold 1 and 2 between them. ' +
+      'C2 and D2 touch each other, so they must be 1 and 2 in some order. ' +
         'The 1 can only be in C2 or D2, and C1 touches both. So C1 cannot be 1.',
       'C1, D1 and E1 cannot be 1. That makes F1 the only home for 1 in its cage.',
     ]);
@@ -492,10 +492,10 @@ describe('connected groups (cross-cage, solving-techniques §6a)', () => {
         if (!hint || hint.value === 0) break;
         for (const { reason } of hint.notes?.kind === 'steps' ? hint.notes.steps : []) {
           if (!reason.includes(CROSS_CAGE)) continue;
-          const group = labels(reason.split(' see each other')[0]);
+          const group = labels(reason.split(', so they must be ')[0]);
           const homes = reason.match(/can only be in ([^.]*?), and [A-Z]\d+ (?:touches|shares)/);
           const all = homes ? labels(homes[1]) : group;
-          const link = reason.match(
+          const link = reason.slice(reason.indexOf('in some order. ')).match(
             /([A-Z]\d+) (?:shares a cage with (.*?))?(?: and )?(?:touches (.*?))?(?:, so it|\.)/g,
           )!.find((m) => /touches|shares/.test(m))!;
           const target = labels(link)[0]!;
@@ -522,6 +522,24 @@ describe('connected groups (cross-cage, solving-techniques §6a)', () => {
     }
     expect(checked).toBeGreaterThan(0);
     expect(shared).toBeGreaterThan(0);
+  });
+
+  it('says how the cells of a group are connected', () => {
+    // Jonas's 6x12 board, 2027-01-02. "D2, C3 and D4 see each other" left
+    // him asking what "see" meant: D2 and D4 are two rows apart and only
+    // share a cage, and C3 touches both from the next cage.
+    const state = decodeState(
+      'Lhhg4gOGDgg4QWSRggYQOKCCBYYWIByQoYKCCBJYoWEBigoQILSBhIgSCGNtgIYICAhKSSGHBBgo' +
+        'YEBBgQgECHBtwIMIDAgwtEEnCBoQeGzBAwbRJGhtotfJEChAIQEGgh4QeCFBhQkQG2iQIbAIAChQ' +
+        'SVbQhIJJAEgAgAYUCA',
+    );
+    expect(state).not.toBeNull();
+    const hint = findHint(state!.grid, state!.puzzle.layout)!;
+    const steps = hint.notes?.kind === 'steps' ? hint.notes.steps : [];
+    expect(steps.map((s) => s.reason)).toContain(
+      'D2 and D4 share a cage and C3 touches both, so they must be 1, 3 and 4 in some order. ' +
+        'The 4 can only be in D2 or D4, and D5 shares a cage with both. So D5 cannot be 4.',
+    );
   });
 
   it('only groups a cell with cells it truly sees', () => {

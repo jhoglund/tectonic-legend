@@ -18,8 +18,9 @@ all four difficulties. The daily puzzle stays 5×5.
 
 - **Side keys:** the board takes all the height the title row and toolbar leave, up to
   44px cells. An open hint card covers both of those and has its own close button. Board
-  and keys do not move. On most phones the card also covers the nav bar, which gives it
-  four lines of text, the most a hint step needs (amended 2027-01-01).
+  and keys do not move. The card always has room for four lines of text, the
+  most a hint step needs. On phones up to 880px tall that takes the nav bar's room, so the
+  nav bar hides until the card closes (amended 2027-01-02).
 - **Standard:** the board is as tall as it can be with room left for the keys, a hint card
   and the toolbar. That gives 34px cells on an iPhone 17 Air.
 - **Generator:** a filled large grid is now carved up to 30 times before another is

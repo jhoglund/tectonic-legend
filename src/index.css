@@ -651,12 +651,19 @@
   );
 }
 .solve-side.is-long .solve-side-card { flex-basis: 5.5rem; }
-/* The board leaves the card two lines of text. It rises over the nav bar for
-   the other two, on every step alike, so its step buttons stay put, and far
-   enough to hide the title there. */
+/* Four lines of text, in as little height as they take. A phone over 880px
+   tall has that over the board. On a shorter one the card rises into the nav
+   bar, which hides until the card closes rather than show half cut off. */
 .solve-side.is-long .hint-card {
   inset: auto 0 0;
-  height: max(100%, 9.125rem);
+  height: max(100%, 7.875rem);
+}
+.solve-side.is-long .hint-card-body {
+  gap: var(--space-1);
+  padding-block: var(--space-1);
+}
+@media (max-height: 880px) {
+  .solve-screen:has(.is-long .solve-side-card) > .solve-nav-bar { visibility: hidden; }
 }
 .solve-side.is-long .solve-side-top:has(.solve-side-card) { padding-bottom: var(--space-1); }
 .hint-card.has-close::after { display: none; }

@@ -150,6 +150,10 @@ it; for the rest the hint says "shares a cage with". Shipped 2026-12-02 with
 [ADR-0023](../docs/decisions/ADR-0023-hint-steps-dim-the-board.md), which also dims the
 board to the cells each step names.
 
+The group's own cells get the same care: the hint says they touch each other, share a cage,
+or "D2 and D4 share a cage and C3 touches both". It never says "see each other", which hid
+which of the two was meant (2027-01-02).
+
 **Why it matters here and not in Sudoku.** A naked subset in Sudoku lives inside one
 house. In Tectonic, adjacency connects cells *across cage boundaries*, so a group can span
 several cages. The source page calls this out as the property it had overlooked, and the

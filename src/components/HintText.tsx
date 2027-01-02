@@ -7,10 +7,11 @@
  * accent colour lets the stepper match a token to its cell highlight.
  */
 
-/** Column letter + 1-based row, e.g. "C3" — matched as a whole word. */
-const CELL_REF = /\b([A-H][1-9])\b/g;
-const IS_CELL_REF = /^[A-H][1-9]$/;
-const CELL_REF_OR_VALUE = /\b([A-H][1-9]|[1-8])\b/g;
+/** Column letter + 1-based row, e.g. "C3" or "D12" — matched as a whole
+ *  word. Rows run to 12 on the 6×12 board. */
+const CELL_REF = /\b([A-H](?:1[0-2]|[1-9]))\b/g;
+const IS_CELL_REF = /^[A-H](?:1[0-2]|[1-9])$/;
+const CELL_REF_OR_VALUE = /\b([A-H](?:1[0-2]|[1-9])|[1-8])\b/g;
 const IS_VALUE = /^[1-8]$/;
 /** Punctuation that must not be orphaned onto the next line when the
  *  reference before it sits at a line break. */
@@ -62,7 +63,7 @@ export function HintText({
           );
         }
         const col = part.charCodeAt(0) - 65;
-        const row = Number(part[1]) - 1;
+        const row = Number(part.slice(1)) - 1;
         // The reference and the punctuation after it travel as one
         // unbreakable token, so a line never starts with a comma.
         const trailing = TRAILING_PUNCT.exec(parts[i + 1] ?? '')?.[0] ?? '';

@@ -626,7 +626,7 @@ export function SolvingScreen({
     <div className={`flex flex-col${playing ? ' solve-screen' : ''}`}>
       {/* nav bar — the timer sits under the title, so the board starts
           high enough to leave a hint card room below it */}
-      <div className="relative flex h-11 shrink-0 items-center justify-between px-1">
+      <div className="solve-nav-bar relative flex h-11 shrink-0 items-center justify-between px-1">
         <button type="button" onClick={onExit} aria-label="Back to Home" style={navIconBtn}>
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M15 18l-6-6 6-6" />

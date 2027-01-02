@@ -596,6 +596,45 @@ function connectionPhrase(
 }
 
 /**
+ * Opens a group's argument (§6a): how its cells are connected, and the
+ * values that uses up. Two cells are connected by touching or by sharing
+ * a cage, and the sentence says which. "See each other" named neither,
+ * and read as false for two cells a row apart.
+ *
+ * Sharing a cage carries over from cell to cell, so a group of three that
+ * is neither all touching nor all in one cage is always two cells of one
+ * cage and a third that touches both.
+ */
+function groupClaim(
+  cells: { row: number; col: number }[],
+  values: Iterable<number>,
+  cellGroup: number[][],
+): string {
+  type Pos = { row: number; col: number };
+  const touching = (a: Pos, b: Pos): boolean =>
+    Math.abs(a.row - b.row) <= 1 && Math.abs(a.col - b.col) <= 1;
+  const sameCage = (a: Pos, b: Pos): boolean =>
+    cellGroup[a.row][a.col] === cellGroup[b.row][b.col];
+  const names = (list: Pos[]): string =>
+    nameList(list.map(({ row, col }) => cellLabel(row, col)));
+
+  const outsider = cells.find(
+    (a) => !cells.some((b) => b !== a && sameCage(a, b)),
+  );
+  let link: string;
+  if (cells.every((a) => cells.every((b) => touching(a, b)))) {
+    link = `${names(cells)} ${cells.length > 2 ? 'all ' : ''}touch each other`;
+  } else if (!outsider) {
+    link = `${names(cells)} share a cage`;
+  } else {
+    const pair = cells.filter((c) => c !== outsider);
+    link = `${names(pair)} share a cage and ${names([outsider])} touches both`;
+  }
+  const vals = [...values].sort((a, b) => a - b).map(String);
+  return `${link}, so they must be ${nameList(vals)} in some order.`;
+}
+
+/**
  * First strike justified by a **connected group** (§6a) — the general
  * form of the subset rule, and the one technique that reads across cage
  * boundaries.
@@ -676,8 +715,6 @@ function connectedGroupElimination(
           if (elsewhere.has(v)) continue;
           if (!cands[target.row][target.col].has(v)) continue;
           if (!wanted(only, target.row, target.col, v)) continue;
-          const names = combo.map(({ row: r, col: c }) => cellLabel(r, c));
-          const vals = [...union].sort((a, b) => a - b).map(String);
           // Where `v` can still live inside the group. Every one of them
           // is connected to the target — that is precisely why the strike is
           // sound — and naming them is what makes the step followable.
@@ -690,8 +727,7 @@ function connectedGroupElimination(
             col: target.col,
             value: v,
             detail:
-              `Cells ${nameList(names)} see each other and can only hold ` +
-              `${nameList(vals)} between them. The ${v} can only be in ` +
+              `${groupClaim(combo, union, cellGroup)} The ${v} can only be in ` +
               `${orList(homeNames)}, and ${cellLabel(target.row, target.col)} ` +
               `${connectionPhrase(target, homes, cellGroup)}.`,
             cells: stepCells(target, combo, [], cands),
@@ -974,11 +1010,8 @@ function oneGroupPlacement(
       if (union.size !== k || !struck.every((v) => union.has(v))) continue;
 
       const label = cellLabel(row, col);
-      const names = combo.map(({ row: r, col: c }) => cellLabel(r, c));
-      const vals = [...union].sort((a, b) => a - b).map(String);
       const reason =
-        `Cells ${nameList(names)} see each other and can only hold ` +
-        `${nameList(vals)} between them. ${label} ` +
+        `${groupClaim(combo, union, cellGroup)} ${label} ` +
         `${connectionPhrase(target, combo, cellGroup)}, so it cannot be ` +
         `${orList(struck.map(String))}. That leaves ${label} with only ${placed}.`;
       // With no strikes to replay, this is just the opening step, when
