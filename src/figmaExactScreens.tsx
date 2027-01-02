@@ -11,7 +11,7 @@ import { StatsScreen } from './screens/StatsScreen';
 import { SolvedScreen } from './screens/SolvedScreen';
 import { UnresolvedPuzzlesScreen } from './screens/UnresolvedPuzzlesScreen';
 import { TabBar, type Tab } from './components/TabBar';
-import { Board, type CellOverlay } from './components/Board';
+import { Board } from './components/Board';
 import { Keypad } from './components/Keypad';
 import { Paywall } from './components/Paywall';
 import { DifficultyPicker } from './components/DifficultyPicker';
@@ -27,8 +27,8 @@ import { TECHNIQUE_NAMES } from './lib/progression';
 import { generatePuzzle } from './engine/generator';
 import { createGameState } from './lib/gameState';
 import { encodeState } from './engine/urlCodec';
-import { findHint, type Hint, type HintNotes } from './engine/hints';
-import { posKey } from './engine/types';
+import { findHint, type Hint } from './engine/hints';
+import { hintBoardView, hintCardSteps, type HintBoardView } from './engine/hintView';
 import type { GameState, GridSize, Difficulty } from './engine/types';
 import type { UnresolvedPuzzle } from './lib/unresolvedPuzzles';
 import { NEWCOMER_TUTORIALS } from './data/tutorials';
@@ -243,9 +243,8 @@ const unresolvedPuzzles = [
 // useGame(), so these frames render <Board> directly with crafted props
 // instead. Each fixture starts from a real generated puzzle (so cages and
 // the solution are valid) and is mutated for one state. Hints are produced
-// by the real engine (findHint) and unrolled into Board props exactly the
-// way SolvingScreen does — so the candidate-note / region / chain overlays
-// match the shipping component.
+// by the real engine (findHint) and drawn the way SolvingScreen draws
+// them, on their last step.
 // ---------------------------------------------------------------------------
 
 /** A partially solved 5×5: the first `keepEmpty` empty cells are left blank,
@@ -267,56 +266,12 @@ function partiallySolved(seed: number, keepEmpty: number): GameState {
   return state;
 }
 
-/** Replicates SolvingScreen's cellOverlays for a contradiction chain at its
- *  final step (the whole chain shown). Returns null for non-chain hints. */
-function chainOverlays(hint: Hint | null): Map<string, CellOverlay> | null {
-  const chain = hint?.chain ?? null;
-  if (!chain || chain.length === 0) return null;
-  const overlays = new Map<string, CellOverlay>();
-  const last = chain.length - 1;
-  for (let i = 0; i <= last; i += 1) {
-    const entry = chain[i];
-    const key = posKey(entry.row, entry.col);
-    const highlight =
-      i === last
-        ? entry.role === 'info'
-          ? 'conclusion'
-          : entry.role === 'target'
-            ? 'assumption'
-            : entry.role
-        : null;
-    const prev = overlays.get(key);
-    overlays.set(key, {
-      highlight: highlight ?? prev?.highlight ?? null,
-      ghostValue:
-        entry.value > 0 && entry.role !== 'target'
-          ? entry.value
-          : (prev?.ghostValue ?? 0),
-    });
-  }
-  return overlays;
+/** The board a hint draws on its last step. */
+function lastHintView(hint: Hint | null, state: GameState): HintBoardView | null {
+  if (!hint) return null;
+  const last = (hint.notes?.steps.length ?? 1) - 1;
+  return hintBoardView(hint, last, state.grid, state.puzzle.layout);
 }
-
-/** Replicates SolvingScreen's hintNotes for the final step. */
-function finalHintNotes(hint: Hint | null): HintNotes | null {
-  const n = hint?.notes;
-  if (!n) return null;
-  if (n.kind !== 'steps') return n;
-  const crossed: number[] = [];
-  for (const step of n.steps) crossed.push(...step.crossed);
-  return { kind: 'grid', cageSize: n.cageSize, crossed, survivor: n.survivor };
-}
-
-const TECHNIQUE_LABEL: Record<string, string> = {
-  naked_single: 'Naked single',
-  hidden_single: 'Hidden single',
-  domination: 'Forced move',
-  pair_elimination: 'Pair elimination',
-  contradiction: 'Contradiction chain',
-  reveal: 'Revealed cell',
-  candidates: 'Candidates',
-  check: 'Error check',
-};
 
 /** A static replica of SolvingScreen's nav + status + Board + keypad +
  *  Notes/Hint/Check/Clear toolbar, frozen into one state. No useGame, no
@@ -327,8 +282,6 @@ function SolvingState({
   gameState,
   selectedCell = null,
   hint = null,
-  cellOverlays = null,
-  hintNotes = null,
   showErrors = false,
   notesActive = false,
   checkActive = false,
@@ -339,8 +292,6 @@ function SolvingState({
   gameState: GameState;
   selectedCell?: [number, number] | null;
   hint?: Hint | null;
-  cellOverlays?: Map<string, CellOverlay> | null;
-  hintNotes?: HintNotes | null;
   showErrors?: boolean;
   notesActive?: boolean;
   checkActive?: boolean;
@@ -385,12 +336,10 @@ function SolvingState({
         <Board
           gameState={gameState}
           selectedCell={selectedCell}
-          hint={hint}
-          cellOverlays={cellOverlays}
+          hintView={lastHintView(hint, gameState)}
           onCellClick={() => {}}
           showErrors={showErrors}
           showCoordinates={hint !== null}
-          hintNotes={hintNotes}
         />
 
         <Keypad maxNumber={maxNumber} onNumber={() => {}} />
@@ -441,7 +390,7 @@ function SolvingState({
                   padding: '2px 10px',
                 }}
               >
-                {TECHNIQUE_LABEL[hint.type] ?? 'Hint'}
+                {hintCardSteps(hint).at(-1)?.title}
               </span>
               <span
                 className="px-2 py-0.5 text-sm font-semibold"
@@ -553,7 +502,6 @@ function NotesHintState() {
       gameState={state}
       selectedCell={hint ? [hint.row, hint.col] : null}
       hint={hint}
-      hintNotes={finalHintNotes(hint)}
     />
   );
 }
@@ -569,7 +517,6 @@ function RegionHintState() {
       gameState={state}
       selectedCell={hint ? [hint.row, hint.col] : null}
       hint={hint}
-      hintNotes={finalHintNotes(hint)}
     />
   );
 }
@@ -584,7 +531,6 @@ function ChainHintState() {
       status="1:07 · 22 left"
       gameState={state}
       hint={hint}
-      cellOverlays={chainOverlays(hint)}
     />
   );
 }

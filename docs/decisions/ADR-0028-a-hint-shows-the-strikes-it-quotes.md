@@ -3,6 +3,7 @@
 **Date:** 2026-12-10
 **Status:** Accepted
 **Source:** [`specs/solving-techniques.md`](../../specs/solving-techniques.md) §7, §10
+**Amended:** 2027-01-02, [ADR-0035](ADR-0035-one-meaning-per-hint-colour.md) replaces how a hint is drawn
 
 ## Context
 

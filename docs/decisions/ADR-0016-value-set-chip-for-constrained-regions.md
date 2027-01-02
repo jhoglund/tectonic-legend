@@ -1,7 +1,7 @@
 # ADR-0016: Value-set chip for a hint's constrained region
 
 **Date:** 2026-05-19
-**Status:** Accepted
+**Status:** Superseded by [ADR-0035](ADR-0035-one-meaning-per-hint-colour.md)
 **Source:** Extends [ADR-0015](ADR-0015-notes-as-hint-visual-language.md) — candidate notes as the hint visual language. Prototyped in `prototypes/2026-05-19-forced-move-causes/` and `prototypes/2026-05-19-hint-language/`.
 
 ## Context

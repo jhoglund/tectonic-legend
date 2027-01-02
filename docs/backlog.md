@@ -281,6 +281,14 @@ Queued 2026-05-17. Concrete improvement tasks — not yet scheduled into a phase
   step is open. Worst role-to-cage distance is now 0.083 light and 0.146 dark. ADR-0029;
   the settings came off a tuner Jonas drove himself.
 
+- **I20. ✅ One meaning per hint colour.** Done 2027-01-02. Jonas found long hints hard to
+  follow: tiny crossed notes, too many colours, and no way to tell which cells belonged to
+  the step. While a hint is open the cages now lose their colour, the current cell is black,
+  its evidence is blue, earlier results are grey and pretend numbers amber, all with large
+  numbers, and steps are numbered on the board and in the card. Every hint type uses it, in
+  light and dark. [ADR-0035](decisions/ADR-0035-one-meaning-per-hint-colour.md). Not on
+  TestFlight yet.
+
 ---
 
 ## Play feedback, 2026-08-23

@@ -36,6 +36,7 @@ A single-page Vite + React 19 + TypeScript app. The puzzle engine is pure TypeSc
 | [`solver.ts`](src/engine/solver.ts) | Backtracking solver + `countSolutions()` for uniqueness checks. |
 | [`validator.ts`](src/engine/validator.ts) | Neighbor cache, cell-to-group map, in-game error detection. |
 | [`hints.ts`](src/engine/hints.ts) | Hint chain construction. Emits a technique label per step (`naked-single`, `hidden-single`, `forced-move`, `pair-elimination`, `contradiction-chain`). The interactive contradiction stepper data comes from here. |
+| [`hintView.ts`](src/engine/hintView.ts) | What a hint draws: each cell's role in the step being read, and the card's words and row of step numbers. Components only paint it (ADR-0035). |
 | [`urlCodec.ts`](src/engine/urlCodec.ts) | Base64url encoding of full game state for shareable URLs. |
 
 ### Engine constraint

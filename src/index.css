@@ -40,17 +40,31 @@
   --text-cell-error: #dc2626;
   --text-ghost-value: #a3a3a3;
 
-  /* --- Hint chain (RESERVED — solving's contradiction stepper) - */
-  --cell-assumption: #f59e0b;    /* "what if this cell is X?" */
-  --cell-deduction: #5b71f0;     /* logical consequence */
-  --cell-contradiction: #dc2626; /* proves the assumption wrong */
-  --cell-conclusion: #10b981;    /* the proven move */
-
-  /* Value-set chip — a hint's constrained region of empty cells
-     (ADR-0016). A faint tint of the deduction blue; the digit ink is
-     --cell-deduction itself. */
-  --hint-region-fill: #f0f3fe;
-  --hint-region-line: #cad5f7;
+  /* --- Hint (ADR-0035) ----------------------------------------
+     While a hint is open the board gives up its cage colours, and these
+     are the only ones on it. One meaning each: black is the cell this
+     step is about, blue is its evidence, grey is an earlier result,
+     amber is a number a test only pretends. */
+  --hint-cell: #ffffff;                 /* a cell with no part in the step */
+  --hint-inner-line: #e4e4e4;
+  --hint-cage-line: var(--border-cage);
+  --hint-idle-ink: #b4b4b4;             /* a filled cell with no part */
+  --hint-blocker-ink: #171717;          /* a filled cell that rules out */
+  --hint-now: #171717;
+  --hint-now-ink: #ffffff;
+  --hint-now-pretend-ink: #ffc46b;
+  --hint-cut: #ff8a65;                  /* the slash on the current cell */
+  --hint-evidence: #cffafe;
+  --hint-evidence-ink: #0e7490;
+  --hint-on-evidence-ink: #ffffff;      /* step number on the blue chip */
+  --hint-rest: #ecfeff;                 /* the rest of the cage in question */
+  --hint-rest-ink: #6f8084;
+  --hint-past: #f0f0f0;
+  --hint-past-ink: #6b6b6b;
+  --hint-past-chip: #d2d2d2;
+  --hint-past-chip-ink: #404040;
+  --hint-pretend: #fff7e6;
+  --hint-pretend-ink: #a34a00;
 
   /* --- Status ------------------------------------------------- */
   --success: #10b981;
@@ -75,49 +89,16 @@
   --border-inner-target-l: 0.66;        /* inner-border lightness target (66%) */
   --border-inner-blend: 0.40;           /* 0 = invisible, 1 = full shift */
 
-  /* --- Board: the step's roles as fills (specs/cell-states.md) -
-     A cell the current step names takes its role's colour as its fill.
-     Flat, mixed over the board and not over the cage, so one role looks
-     the same wherever it lands: mixed into the cage instead, a single
-     role wears five different faces across a board and stops reading as
-     one thing. The cage is what is given up for that, and during a step
-     the role is the louder fact. */
-  --cell-role-mix: 39%;
-  --cell-assumption-fill:    color-mix(in oklab, var(--cell-assumption)    var(--cell-role-mix), var(--surface-board));
-  --cell-deduction-fill:     color-mix(in oklab, var(--cell-deduction)     var(--cell-role-mix), var(--surface-board));
-  --cell-contradiction-fill: color-mix(in oklab, var(--cell-contradiction) var(--cell-role-mix), var(--surface-board));
-  --cell-conclusion-fill:    color-mix(in oklab, var(--cell-conclusion)    var(--cell-role-mix), var(--surface-board));
-  /* Ink that stays legible on any of the four role fills. */
-  --cell-role-ink: oklch(22% 0 0);
-
   /* --- Board: the cursor --------------------------------------
      Gold, the same on every cage, so the cursor is one colour the
      player learns once rather than five tints of whatever cage it
-     happens to land on. Where a step has already taken the fill, the
-     cursor shrinks to a gold dot, ringed in --cell-cursor-mark so it
-     still reads on the amber assumption fill: the role is the louder
+     happens to land on. While a hint is open it shrinks to a gold dot,
+     ringed in --cell-cursor-mark: the hint's own colours are the louder
      fact and the cursor only has to be findable. */
   --cell-cursor: #fbd24e;
   --cell-cursor-ink: oklch(28% 0.06 80);
   --cell-cursor-mark: oklch(25% 0 0);
 
-  /* A cell the current hint step does not name fades to this (ADR-0023).
-     Its fill is mixed down and its content faded; its grid lines are
-     left alone, because while a step is open every inner line on the
-     board is already drawn in the dim ink, and the cage lines keep
-     their weight so the player can still see which cage a cell is in. */
-  --dim-opacity: 0.3;
-  --dim-mix: calc(var(--dim-opacity) * 100%);
-  /* While a step owns the board, every cell that wears its cage keeps
-     only this much of that colour (ADR-0029). The four role fills and
-     the five cage pastels share their hues, so a lit cage cell next to
-     a role fill of the same hue says the same thing twice; the cages
-     step back for the length of the step and come straight back. The
-     cage lines keep their weight, so cage shape still reads. */
-  --cage-step-mix: 40%;
-  /* --cell-inner-dim is per cage, with --cell-inner: a custom property's
-     var()s resolve where it is declared, so one defined here would look
-     for --cell-inner on :root and find nothing. */
   /* Content keeps clear of the widest line plus a margin. The same box
      in every cell, so a hint appearing cannot shift a digit. */
   --cell-content-inset: calc(var(--border-cage-width) + 3px);
@@ -240,15 +221,27 @@
     --text-cell-error: #f87171;
     --text-ghost-value: #737373;
 
-    /* Hint chain — lightened ~15% for contrast on a dark board */
-    --cell-assumption: #fbbf24;
-    --cell-deduction: #849dff;
-    --cell-contradiction: #f87171;
-    --cell-conclusion: #34d399;
-
-    /* Role fills re-resolve from the tokens above and the dark board,
-       so only the ink has to be restated. */
-    --cell-role-ink: oklch(96% 0 0);
+    /* Hint */
+    --hint-cell: #1a1f24;
+    --hint-inner-line: #2c3339;
+    --hint-cage-line: #8a949c;
+    --hint-idle-ink: #7d868d;
+    --hint-blocker-ink: #fafafa;
+    --hint-now: #fafafa;
+    --hint-now-ink: #0a0a0a;
+    --hint-now-pretend-ink: #a34a00;
+    --hint-cut: #e0431b;
+    --hint-evidence: #155057;
+    --hint-evidence-ink: #a5f3fc;
+    --hint-on-evidence-ink: #083038;
+    --hint-rest: #0e2a30;
+    --hint-rest-ink: #7f9ba0;
+    --hint-past: #2e2e2e;
+    --hint-past-ink: #b0b0b0;
+    --hint-past-chip: #4a4a4a;
+    --hint-past-chip-ink: #f0f0f0;
+    --hint-pretend: #33240c;
+    --hint-pretend-ink: #fbbf24;
 
     /* Cursor — a mid gold with dark ink, not a deep gold with light
        ink. A deep gold sat 1.7:1 from the olive and neutral cages, so
@@ -257,10 +250,6 @@
     --cell-cursor: oklch(64% 0.12 85);
     --cell-cursor-ink: oklch(25% 0.05 85);
     --cell-cursor-mark: oklch(97% 0 0);
-
-    /* Value-set chip — a dark-blue tint behind the deduction ink */
-    --hint-region-fill: #222944;
-    --hint-region-line: #414d7e;
 
     /* Status */
     --success: #34d399;
@@ -301,11 +290,11 @@
 /* Cage fill classes — applied per board cell by colour index.
    Each sets the per-cell fill + inner-border custom properties
    the Cell component reads. */
-.cage-1 { --cell-fill: var(--cage-1); --cell-inner: var(--cage-1-inner); --cell-inner-dim: color-mix(in srgb, var(--cage-1-inner) var(--dim-mix), var(--surface)); --cell-player: var(--cage-1-player); --cell-note: var(--cage-1-note); }
-.cage-2 { --cell-fill: var(--cage-2); --cell-inner: var(--cage-2-inner); --cell-inner-dim: color-mix(in srgb, var(--cage-2-inner) var(--dim-mix), var(--surface)); --cell-player: var(--cage-2-player); --cell-note: var(--cage-2-note); }
-.cage-3 { --cell-fill: var(--cage-3); --cell-inner: var(--cage-3-inner); --cell-inner-dim: color-mix(in srgb, var(--cage-3-inner) var(--dim-mix), var(--surface)); --cell-player: var(--cage-3-player); --cell-note: var(--cage-3-note); }
-.cage-4 { --cell-fill: var(--cage-4); --cell-inner: var(--cage-4-inner); --cell-inner-dim: color-mix(in srgb, var(--cage-4-inner) var(--dim-mix), var(--surface)); --cell-player: var(--cage-4-player); --cell-note: var(--cage-4-note); }
-.cage-5 { --cell-fill: var(--cage-5); --cell-inner: var(--cage-5-inner); --cell-inner-dim: color-mix(in srgb, var(--cage-5-inner) var(--dim-mix), var(--surface)); --cell-player: var(--cage-5-player); --cell-note: var(--cage-5-note); }
+.cage-1 { --cell-fill: var(--cage-1); --cell-inner: var(--cage-1-inner); --cell-player: var(--cage-1-player); --cell-note: var(--cage-1-note); }
+.cage-2 { --cell-fill: var(--cage-2); --cell-inner: var(--cage-2-inner); --cell-player: var(--cage-2-player); --cell-note: var(--cage-2-note); }
+.cage-3 { --cell-fill: var(--cage-3); --cell-inner: var(--cage-3-inner); --cell-player: var(--cage-3-player); --cell-note: var(--cage-3-note); }
+.cage-4 { --cell-fill: var(--cage-4); --cell-inner: var(--cage-4-inner); --cell-player: var(--cage-4-player); --cell-note: var(--cage-4-note); }
+.cage-5 { --cell-fill: var(--cage-5); --cell-inner: var(--cage-5-inner); --cell-player: var(--cage-5-player); --cell-note: var(--cage-5-note); }
 
 /* Selected cell — gold, the same on every cage. It replaced a darker
    tint of the cell's own cage (the "Soft tint" from
@@ -478,7 +467,7 @@
     opacity var(--motion-base), visibility 0s 400ms;
 }
 .solve-slot.has-card .hint-room {
-  min-height: 7.75rem;
+  min-height: 8.5rem;
   margin-top: var(--space-2);
   opacity: 1;
   visibility: visible;
@@ -508,6 +497,8 @@
   gap: var(--space-2);
   padding: var(--space-2);
 }
+/* The row of steps takes its room from the gaps, not from the text. */
+.hint-card-body.has-rail { gap: var(--space-1); }
 /* Points at the Hint button, second of the toolbar's four equal buttons:
    past one and a half of them and one gap, where the four share what the
    round Undo and four gaps leave. */
@@ -549,6 +540,50 @@
 .hint-step:disabled {
   opacity: 0.35;
   cursor: default;
+}
+
+/* The steps of a hint as a row of numbers: where you are, which earlier
+   results this step rests on, and which it does not (ADR-0035). The same
+   numbers sit in the corners of the board's cells. */
+.hint-rail {
+  flex-shrink: 0;
+  display: flex;
+  gap: 3px;
+}
+.hint-rail-step {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 24px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-elevated);
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+/* Drawn 24px tall, tapped at 36: the row above and the text below give
+   up the rest. */
+.hint-rail-step::before {
+  content: '';
+  position: absolute;
+  inset: -6px -2px;
+}
+.hint-rail-step.is-past { background: var(--hint-past); }
+.hint-rail-step.is-used {
+  border: 2px solid var(--hint-evidence-ink);
+  color: var(--hint-evidence-ink);
+}
+.hint-rail.is-pretend .hint-rail-step.is-used {
+  border-color: var(--hint-pretend-ink);
+  color: var(--hint-pretend-ink);
+}
+.hint-rail-step.is-now {
+  background: var(--hint-now);
+  border-color: var(--hint-now);
+  color: var(--hint-now-ink);
 }
 
 /* --- Side keys layout (ADR-0032) ------------------------------------
@@ -651,12 +686,12 @@
   );
 }
 .solve-side.is-long .solve-side-card { flex-basis: 5.5rem; }
-/* Four lines of text, in as little height as they take. A phone over 880px
-   tall has that over the board. On a shorter one the card rises into the nav
+/* A row of steps and three lines of text, in as little height as they
+   take. A phone over 880px tall has that over the board. On a shorter one the card rises into the nav
    bar, which hides until the card closes rather than show half cut off. */
 .solve-side.is-long .hint-card {
   inset: auto 0 0;
-  height: max(100%, 7.875rem);
+  height: max(100%, 8.125rem);
 }
 .solve-side.is-long .hint-card-body {
   gap: var(--space-1);
@@ -677,8 +712,11 @@
   );
   margin-inline: auto;
 }
-/* Seven 44px keys and a readable card only just fit an iPhone SE. */
+/* Seven 44px keys and a readable card only just fit an iPhone SE. Its
+   narrow lines also give a walkthrough one more of them. */
 @media (max-height: 700px) {
+  .solve-slot.has-card .hint-room { min-height: 9.5rem; }
+  .solve-side.is-long .hint-card { height: max(100%, 9.25rem); }
   .solve-side.is-tall .solve-keys-side { gap: var(--space-1); }
   .solve-side.is-tall:not(.is-long) .solve-side-card { flex-basis: 6.5rem; }
 }

@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, type CSSProperties } from 'react';
 import type { GameState, PuzzleLayout } from '../engine/types';
 import { posKey } from '../engine/types';
-import type { Hint, HintNotes } from '../engine/hints';
+import type { HintBoardView } from '../engine/hintView';
 import { columnLetter } from '../engine/hints';
 import { Cell } from './Cell';
-import type { CellHighlight } from './Cell';
+import { HintSpanMark } from './HintMarks';
 import { computeBorders } from './cellBorders';
 
 /** Number of distinct cage tints in the design palette
@@ -82,24 +82,13 @@ function colorGroups(layout: PuzzleLayout): number[] {
   return colors;
 }
 
-export interface CellOverlay {
-  highlight: CellHighlight;
-  ghostValue: number;
-  /** Candidates to draw in this cell, so a step that argues about a
-   *  cell's candidates shows them (I13). Null on cells whose value or
-   *  ghost already says everything. */
-  candidates?: number[] | null;
-  /** Of those candidates, the ones this step strikes off, drawn struck
-   *  through. A prerequisite step argues about a cell other than the
-   *  hint's target, so its crossing belongs here (I16). */
-  crossedCandidates?: number[] | null;
-}
-
 interface BoardProps {
   gameState: GameState;
   selectedCell: [number, number] | null;
-  hint: Hint | null;
-  cellOverlays: Map<string, CellOverlay> | null;
+  /** Marks one cell, for the tutorials. An open hint uses `hintView`. */
+  markedCell?: [number, number] | null;
+  /** What the step being read says about every cell (ADR-0035). */
+  hintView?: HintBoardView | null;
   onCellClick: (row: number, col: number) => void;
   /** Surface wrong entries in red. Off by default — validation is
    *  explicit (the Validate control), never live. */
@@ -115,10 +104,6 @@ interface BoardProps {
    *  container, centred, so it takes no more height than a square board. Set
    *  this when the container already has the board's own shape. */
   fillWidth?: boolean;
-  /** Candidate-note reasoning to draw in the hint's target cell
-   *  (ADR-0015). For a stepped pair-elimination hint, the caller passes
-   *  the frame for the current step. */
-  hintNotes?: HintNotes | null;
   /** Compact previews keep cage/grid lines proportional at thumbnail size. */
   compact?: boolean;
   /** Expose real grid semantics: `role="grid"` with focusable cells and a
@@ -136,8 +121,10 @@ function cellLabel(
   value: number,
   isClue: boolean,
   notes: Set<number>,
+  hint?: string,
 ): string {
   const at = `${columnLetter(c)}${r + 1}`;
+  if (hint) return `${at}, ${value !== 0 ? `${value}, ` : ''}${hint}`;
   if (value !== 0) return `${at}, ${isClue ? 'given ' : ''}${value}`;
   if (notes.size > 0) {
     return `${at}, empty, notes ${[...notes].sort((a, b) => a - b).join(' ')}`;
@@ -148,14 +135,13 @@ function cellLabel(
 export function Board({
   gameState,
   selectedCell,
-  hint,
-  cellOverlays,
+  markedCell = null,
+  hintView = null,
   onCellClick,
   showErrors = false,
   showCoordinates = false,
   rowNumberSide = 'left',
   fillWidth = false,
-  hintNotes = null,
   compact = false,
   interactive = false,
 }: BoardProps) {
@@ -188,6 +174,7 @@ export function Board({
     gridTemplateColumns: `repeat(${cols}, 1fr)`,
     borderRadius: 'var(--radius-card)',
     overflow: 'hidden',
+    position: 'relative',
     // A thumbnail keeps the lines proportional, and pulls its content
     // inset in with them: at this size the full inset would crush the
     // digits.
@@ -200,32 +187,6 @@ export function Board({
         }
       : {}),
   };
-
-  // A region hint (ADR-0016) — the Forced move's dominating cage —
-  // fills its empty cells blue and draws the value-set chip on one of
-  // them: every cell for a tiny region, the cell nearest the hint's
-  // target for a larger one. Suppressed while a contradiction-chain
-  // overlay owns the board.
-  const regionCells = useMemo(() => {
-    const cells = new Set<string>();
-    const chip = new Map<string, number[]>();
-    if (cellOverlays || !hint?.regions) return null;
-    for (const region of hint.regions) {
-      for (const { row, col } of region.cells) cells.add(posKey(row, col));
-      const empty = region.cells.filter(({ row, col }) => grid[row][col] === 0);
-      if (empty.length === 0) continue;
-      const dist = (c: { row: number; col: number }) =>
-        Math.hypot(c.row - hint.row, c.col - hint.col);
-      const carriers =
-        empty.length <= 2
-          ? empty
-          : [empty.reduce((best, c) => (dist(c) < dist(best) ? c : best))];
-      for (const { row, col } of carriers) {
-        chip.set(posKey(row, col), region.set);
-      }
-    }
-    return { cells, chip };
-  }, [hint, cellOverlays, grid]);
 
   // The board grows to the full content width (solving-shapes
   // graduation, variant 11): equal `1fr` tracks, square cells. The
@@ -271,33 +232,8 @@ export function Board({
             selectedCell !== null &&
             selectedCell[0] === r &&
             selectedCell[1] === c;
-          const isHintCell =
-            hint !== null && hint.row === r && hint.col === c;
-          // A notes hint (ADR-0015) draws its reasoning in the cell; it
-          // rings the cell itself, so it suppresses the amber fill. It
-          // survives an overlay pass, because a stepped elimination
-          // dims the board *and* keeps crossing candidates off the
-          // target cell (ADR-0023).
-          const cellHintNotes = isHintCell ? hintNotes : null;
           const key = posKey(r, c);
-          const overlay = cellOverlays?.get(key) ?? null;
-          // The cell the hint is about never dims. Its note grid is the
-          // running record of the deduction, so it has to stay readable
-          // on the steps that argue about somewhere else
-          // (ADR-0023, amended 2026-12-10).
-          const isDimmed =
-            cellOverlays !== null && !cellOverlays.has(key) && !isHintCell;
-          // A step can put candidates in any cell it names, not just
-          // the hint's own target cell (I13).
-          const overlayNotes: HintNotes | null =
-            overlay?.candidates && overlay.candidates.length > 0
-              ? {
-                  kind: 'grid',
-                  cageSize: groupSize,
-                  present: overlay.candidates,
-                  crossed: overlay.crossedCandidates ?? undefined,
-                }
-              : null;
+          const cellHint = hintView?.cells.get(key) ?? null;
           const isWrongEntry =
             showErrors &&
             !isClue[r][c] &&
@@ -311,16 +247,10 @@ export function Board({
               isClue={isClue[r][c]}
               isSelected={isSelected}
               isError={isWrongEntry}
-              isHinted={!cellOverlays && isHintCell && !cellHintNotes}
-              isDimmed={isDimmed}
-              cellHighlight={overlay?.highlight ?? null}
-              ghostValue={overlay?.ghostValue ?? 0}
+              isHinted={markedCell?.[0] === r && markedCell[1] === c}
+              hintView={cellHint}
+              isHintGoal={hintView?.goal === key}
               notes={notes[r][c]}
-              hintNotes={cellHintNotes ?? overlayNotes}
-              isHintSubject={cellHintNotes !== null}
-              inStep={cellOverlays !== null}
-              isRegionCell={regionCells?.cells.has(key) ?? false}
-              regionSet={regionCells?.chip.get(key) ?? null}
               groupSize={groupSize}
               colorIndex={groupColors[groupId]}
               borders={borders}
@@ -341,6 +271,7 @@ export function Board({
                         grid[r][c],
                         isClue[r][c],
                         notes[r][c],
+                        cellHint?.label,
                       ),
                     }
                   : null
@@ -349,6 +280,7 @@ export function Board({
           );
         })
       ))}
+      {hintView?.span && <HintSpanMark span={hintView.span} rows={rows} cols={cols} />}
     </div>
   );
 

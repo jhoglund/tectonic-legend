@@ -61,7 +61,7 @@ Before writing or modifying any UI code:
 
 1. Read [`specs/design-tokens.md`](specs/design-tokens.md).
 2. Use only design tokens — no hardcoded hex colors, no arbitrary pixel sizes.
-3. Use semantic tokens over palette tokens (`text-primary` not `text-gray-900`, `cell-assumption` not `bg-amber-400`).
+3. Use semantic tokens over palette tokens (`text-primary` not `text-gray-900`, `hint-evidence` not `bg-cyan-100`).
 4. When CSS vars can't be used (SVG props, chart libraries), import from a centralized JS constants module — never duplicate values inline.
 5. New tokens must be added to both `src/index.css` (light + dark mode) and `specs/design-tokens.md`.
 
@@ -86,7 +86,7 @@ Before writing or modifying any UI code:
 - Dark mode via `prefers-color-scheme` + CSS custom properties
 - Engine is pure TypeScript — no React imports, no DOM dependencies
 - React layer only reads engine output; it never re-implements engine logic
-- Hint chain steps are produced by `src/engine/hints.ts` and rendered by `Cell.tsx` overlays — never compute chain semantics in the component layer
+- Hint steps are produced by `src/engine/hints.ts`, turned into cell roles by `src/engine/hintView.ts` and painted by `HintMarks.tsx` — never compute chain semantics in the component layer
 - Shareable URL = full game state encoded as base64url hash (`src/engine/urlCodec.ts`)
 
 ---

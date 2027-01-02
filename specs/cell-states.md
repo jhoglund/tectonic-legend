@@ -5,10 +5,11 @@ rules that decide what happens when two states meet. Read this before touching
 `src/components/Cell.tsx`, `src/components/cellBorders.ts` or the board rules in
 `src/index.css`.
 
-**Status: accepted** 2026-12-04, rings removed 2026-12-05. Sections 1 to 4 are the rules
-the code follows. Section 5 lists the states to draw, section 6 the defects the rings
-caused and section 7 what the board is checked against. Section 8 is the ring geometry as
-it stood, kept because the defect list refers to it.
+**Status: accepted** 2026-12-04, rings removed 2026-12-05, hint states replaced 2027-01-02
+([ADR-0035](../docs/decisions/ADR-0035-one-meaning-per-hint-colour.md)). Sections 1 to 4
+are the rules the code follows. Section 5 lists the states to draw, section 6 the defects
+the rings caused and section 7 what the board is checked against. Section 8 is the ring
+geometry as it stood, kept because the defect list refers to it.
 
 ---
 
@@ -22,84 +23,54 @@ claim replaces a quieter one rather than stacking on it.
 | Fill | When | Value |
 |---|---|---|
 | Error | the entered value conflicts | `bg-red-200` |
-| Hinted | this cell is the hint's subject, with no reasoning printed in it | `bg-amber-300` |
-| Role | the current step names this cell | `--cell-<role>-fill` for its role |
-| Hint subject | the hint prints its reasoning here | `--cell-conclusion-fill` once the answer is settled, `--cell-assumption-fill` while it is still a candidate list |
-| Region | this cell belongs to the hint's constrained region | `--hint-region-fill` |
+| Hint | a hint is open and says something about this cell | by role, below |
+| Marked | a tutorial points at this cell | `bg-amber-300` |
 | Cursor | the player's cursor is here | `--cell-cursor`, gold, the same on every cage |
 | Cage | everything else | `--cell-fill` from the `.cage-N` class |
 
-The cursor is the quietest of them, so on a cell something louder has claimed it does not
-take the fill at all. It shows as a **small gold dot** in the cell's bottom-right corner
-instead, ringed in `--cell-cursor-mark` so it still reads on the amber assumption fill.
-What the step is saying about that cell is the reason the board is open; the cursor only
-has to be findable.
+**Content** says what is printed: the hint's marks if it has any for this cell, else the
+value, else the player's notes, else nothing. While a hint explains itself, pencil notes
+are hidden on the whole board. They come back when it closes.
 
-**Not on the hint's own cell.** That cell prints the running record of the deduction, and
-it is the cell the player is reading on every step. A gold dot in the corner of it is one
-mark too many, and the cursor is findable again the moment the hint closes.
+### While a hint is open
 
-The cursor's gold is one colour the player learns once, not a tint of whatever cage it
-lands on. In light mode it separates by saturation, since the cages are pale pastels and
-the luminance contrast is only 1.0 to 1.3:1; in dark mode it separates by lightness and
-sits at least 3.1:1 from every cage.
+A hint that argues something takes the **whole board**. Cage colours go, every cell gets
+one of the roles below, and no colour means two things. `hintBoardView` in
+`src/engine/hintView.ts` picks the role; `HintMarks.tsx` only paints it.
 
-**Content** says what is printed. Exactly one applies, in this order:
+| Role | The cell is | Drawn as |
+|---|---|---|
+| `now` | the one this step is about | black (white in dark mode), with its number, its crossed number, or the numbers it can still hold |
+| `evidence` | where the number can still go, or one of a group | blue fill, blue numbers |
+| `rest` | another cell of the cage being searched | pale blue, its number crossed if it is open |
+| `blocker` | a filled cell that rules the number out | strong ink, no fill |
+| `used` | an earlier result this step rests on | blue outline, its number crossed |
+| `past` | an earlier result this step does not rest on | grey fill, its number crossed |
+| `pretend` | a number a test has put there for now | amber, dashed; solid when this step rests on it |
+| `tested` | the cell whose number the test ruled out | amber dashed, its number crossed |
+| `goal` | the cell the hint is for, not settled yet | `?` |
+| `idle` | no part of this step | no fill; a filled cell's number goes grey |
 
-| Content | When |
-|---|---|
-| Ghost value | a trial stands on this cell holding that value |
-| Hint notes | the hint prints its reasoning in this cell (candidate grid, or a settled answer) |
-| Region chip | this cell carries the region's value set |
-| Value | the cell holds a number, clue or player entry |
-| Player notes | the player has pencilled candidates |
-| Nothing | empty |
+- **A number that cannot go in a cell is drawn large and crossed out.** Never as a pencil
+  note, and never with a "not equal" sign: Jonas found the sign harder to read.
+- **A walkthrough numbers its steps.** A cell settled by a step wears that step's number in
+  its corner, two at most, and the card shows the same numbers in a row with the same
+  colours. A one-step hint shows no numbers.
+- **A whole cage's numbers are drawn once**, in a blue bar across the longest run of its
+  open cells (a Forced move). In every cell apart they would read as that cell's options.
+- **Cage lines keep their weight** and inner lines go faint, so cage shape reads from the
+  lines alone. A step often turns on which cage a cell is in.
+- **The cursor shrinks to a gold dot** in the bottom-right corner, ringed in
+  `--cell-cursor-mark`. It is left off the `now` cell and off the cell the hint is for.
 
-### Dimming during a step
-
-Dimming is a property of the board, not of the cell: while a stepped hint is open, every
-cell the step does not name is dimmed.
-
-**Every inner line on the board goes to the dim ink**, on named and unnamed cells alike:
-`--cell-inner-dim`, the ink mixed with the board's background rather than faded over the
-cell's own fill. So a named cell is not fenced off by four darker sides.
-
-**Cage lines keep their weight.** A locked-candidate step argues across a cage boundary:
-"in one cage, 4 can only go in D1, D2 and E2, and each of those touches E1" only means
-anything if the player can see which cage each of those cells is in. Dimming the boundary
-hides the fact the sentence turns on. Jonas, reading that step: "Sorry, I missed that E1
-was the other cage."
-
-**The cage fills step back.** Every cell still wearing its cage keeps only
-`--cage-step-mix` (40%) of its colour for the length of the step. The four role fills and
-the five cage pastels share their hues, so a lit cage next to a role fill of the same hue
-says the same thing twice: before this, the deduction fill sat 0.027 from the blue cage
-in oklab, where the two closest cage colours are 0.054 apart. The lines carry cage shape
-while the fills are quiet, and the pastels come back the moment the hint closes
-(ADR-0029).
-
-**The cell the hint is about never dims**, even on the steps that argue about somewhere
-else. Its note grid is the running record of the deduction, so it has to stay readable
-throughout.
-
-**The steps before the current one keep their notes.** Only the step being read wears its
-role fills; the cells of earlier steps keep the candidates they were shown with, strike
-the ones that have gone since, and go back to their cage colour. The argument accumulates
-on the board instead of the board forgetting each step as it leaves it.
-
-That is why a dimmed cell cannot simply fade whole, which is what it used to do: fading
-an already dim inner line would dim it twice and the grid would drop out from under the
-step.
-Instead a dimmed cell **mixes its fill down** by `--dim-mix` toward `--surface-board` and
-**fades its content** to `--dim-opacity`.
-
-Mixed rather than faded, for the lines, because a named cell keeps its fill: faded ink
-over a full-strength fill lands darker than the same ink over the page, and two faded
-lines meeting at a corner stack into a dark square (defects 14 and 15).
+A hint that argues nothing (Show candidates, Reveal, the "Why not?" question) marks its own
+cell as `now` and leaves the rest of the board as it was.
 
 ### No rings, and no focus ring
 
 **The board draws no rings.** Everything a ring used to say is said with the fill. The
+outlines of the `used`, `pretend` and `tested` roles are not rings in this sense: each is a
+border inside one cell, clear of its grid lines, so it has no neighbour to collide with. The
 cursor had been ringed only while a hint was open, on the reasoning that a board with
 other rings on it needs one for the cursor too; with no rings at all that reason is gone.
 
@@ -143,7 +114,7 @@ the L. Always drawn, since nothing covers a grid line any more.
 
 ### The content box
 
-Every digit, candidate note, ghost value and region chip sits in a box inset
+Every digit and pencil note sits in a box inset
 `--cell-content-inset` from the cell's edge: **5px**, the widest grid line (2px) plus 3px
 of margin. **The same box in every cell**, so a hint appearing or going cannot shift a
 digit by a pixel.
@@ -164,7 +135,7 @@ A board-corner cell rounds that corner by `--radius-card`.
 |---|---|---|
 | plain, same cage | plain, same cage | 1px `--cell-inner` |
 | plain | plain, other cage | 2px `--border-cage` |
-| any | any, during a step | the same line, in the dim ink, whether or not the step names either cell |
+| any | any, while a hint explains itself | the same line, in `--hint-inner-line` or `--hint-cage-line` |
 
 Two cells in the same highlight set are told apart from their neighbours by sharing one
 fill, not by anything the boundary between them does.
@@ -192,16 +163,12 @@ notes; board-corner cell.
 
 **Player:** selected empty; selected with a value; selected on a cage boundary; error.
 
-**Hint:** hint subject open (assumption fill, candidate grid); hint subject settled
-(conclusion fill, answer); region cell; region cell carrying the chip.
+**Hint:** each role in section 1, in light and dark; `now` with a number, a crossed number,
+and two to four numbers; a cell with two step numbers; the blue bar across and down; the
+gold dot on a cell the step has named.
 
-**Step:** each of the four role fills; a role set of three cells in an L; a ghost value
-during a trial; a dimmed cell; the cursor's gold dot on a cell the step has named; a
-prerequisite step's own crossing, struck in the note grid of the cell it settles rather
-than in the hint subject's ([ADR-0028](../docs/decisions/ADR-0028-a-hint-shows-the-strikes-it-quotes.md)).
-
-**Adjacency:** selected beside hint subject; two role fills side by side; a filled cell
-beside a plain cell of another cage.
+**Adjacency:** `evidence` beside `rest`; `used` beside `now`; a filled cell beside a plain
+cell of another cage.
 
 ---
 
@@ -277,18 +244,16 @@ Each is checkable on a rendered board, and each is a thing that has actually gon
 3. **Lines stack by weight.** No 1px inner line cuts a 2px cage line or the board frame.
 4. **Content clears the line.** No digit, note or chip touches a grid line, and nothing
    moves when a hint appears or goes.
-5. **The grid reads evenly during a step.** No cell shows a line heavier, darker or
-   differently tinted than its neighbours' because the step names it, and no corner
-   darkens where two lines meet. Checkable without eyes: every line on the board equals
-   the ink mixed `--dim-mix` with `--surface`.
-6. **A dimmed cell recedes without taking the grid with it.** Its fill is mixed down and
-   its content faded; its lines are the same colour as every other line on the board.
+5. **The grid reads evenly while a hint is open.** Every inner line is `--hint-inner-line`
+   and every cage line `--hint-cage-line`, whatever the cells beside it are doing.
+6. **One current cell.** Each step has exactly one `now` cell, and every step number drawn
+   as used on the board is drawn as used in the card's row (`hintView.test.ts`).
 7. **The cursor is findable on every cage.** On a plain board, in both modes. In dark mode
    that is at least 3:1 in luminance against each of the five cages; in light mode the
    cages are pale pastels, so the cursor carries it on saturation instead and the check is
    by eye on all five.
 8. **The cursor survives a step.** On a cell the step has named, the gold dot is visible
-   against that role's fill, the amber assumption fill included.
+   against that role's fill, the amber one included.
 9. **No white.** No pixel of the page or board background appears between two cells' fills
    at 1x or 2x device pixels. A grid line between them is not a gap; the background is.
 10. **Both modes.** 1 to 9 hold in light and dark mode, and on all five cages.
@@ -313,8 +278,7 @@ cells of the same highlight set carried no grid line, the only boundary on the b
 did not.
 
 Four things could ring a cell (a step's highlight, the hint's subject, a constrained
-region, the selection) and a cell drew at most one, by a precedence that is now the fill
-order in section 1.
+region, the selection) and a cell drew at most one.
 
 `--cell-sel-ring` was `oklch(from var(--cell-fill) calc(l - 0.38) calc(c * 2.1) h)`.
 Against `--border-cage` at 54% lightness that gave, per cage: 58.5%, **54%**, 50%, 50.5%,

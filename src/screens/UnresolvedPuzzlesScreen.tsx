@@ -90,8 +90,6 @@ export function UnresolvedPuzzlesScreen({
                   <Board
                     gameState={gameState}
                     selectedCell={null}
-                    hint={null}
-                    cellOverlays={null}
                     onCellClick={() => {}}
                     compact
                   />

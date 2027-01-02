@@ -10,11 +10,12 @@ export function columnLetter(col: number): string {
  *  row 2, col 2 → "C3". Used in every hint so the text lines up with
  *  the board's coordinate gutter; the hint UI renders these as
  *  clickable tokens (HintText). */
-function cellLabel(row: number, col: number): string {
+export function cellLabel(row: number, col: number): string {
   return `${columnLetter(col)}${row + 1}`;
 }
 
-export interface HintChainEntry {
+/** One card of a contradiction trial, before it becomes a `HintStep`. */
+interface HintChainEntry {
   row: number;
   col: number;
   value: number;
@@ -23,71 +24,68 @@ export interface HintChainEntry {
 }
 
 /**
- * A cell one hint step leans on, and the part it plays there
- * (ADR-0023). The board rings these and dims every other cell while
- * the step is on screen, so the sentence and the picture agree.
+ * A cell one hint step leans on, and the part it plays there.
  *
- * `target` is the cell being struck, `support` an empty cell whose
- * candidates carry the argument, `blocker` a filled cell whose value
- * rules something out (or, inside a "why not?" trial, a cell already
- * standing on the assumption), and `conflict` the cell a trial strands
- * with nothing left (ADR-0024).
+ * `target` is the cell the step is about, `support` an empty cell whose
+ * candidates carry the argument, `out` an empty cell of the cage in
+ * question that cannot take its number, `blocker` a filled cell whose
+ * value rules something out (or, with a `ghost`, a cell a trial pretends
+ * is filled), and `conflict` the cell a trial leaves with nothing
+ * (ADR-0024).
  *
- * `ghost` paints a value faintly into an empty cell, so a trial can
- * show what each move would put there without touching the board.
- *
- * `candidates` are the values a support cell still holds at the moment
- * the step is made. A step that claims "these cells can only hold 1, 2
- * and 3 between them" has to show them, or the player is taking it on
- * trust (I13).
+ * `candidates` are the values a cell still holds at the moment the step
+ * is made. A step that claims "these cells are 1, 2 and 3 between them"
+ * has to show them, or the player is taking it on trust (I13).
  */
 export interface HintStepCell {
   row: number;
   col: number;
-  role: 'target' | 'support' | 'blocker' | 'conflict';
+  role: 'target' | 'support' | 'out' | 'blocker' | 'conflict';
   ghost?: number;
   candidates?: number[];
-  /** Candidates this step strikes off *this* cell, drawn struck through
-   *  in its own note grid. Only a prerequisite step uses it: the step
-   *  argues about a cell other than the hint's target, so the crossing
-   *  cannot go in the target's grid (I16). */
+  /** Candidates this step strikes off *this* cell. Only a prerequisite
+   *  step uses it: it argues about a cell other than the hint's own. */
   crossedCandidates?: number[];
 }
 
-/** One frame of a stepped walkthrough: what it strikes off the target
- *  cell, why, and which cells it points at. */
+/**
+ * One step of a hint (ADR-0035): what the player should look at, what
+ * follows from it, and the facts the board draws it from.
+ * `hintView.ts` turns these into cell states.
+ */
 export interface HintStep {
-  crossed: number[];
+  /** The evidence, as a sentence. */
+  lead: string;
+  /** What follows from it. */
+  so: string;
+  /** Both together. */
   reason: string;
+  /** Values struck off the hint's own cell. */
+  crossed: number[];
   cells: HintStepCell[];
+  /** Earlier steps this one rests on, as indices into the walkthrough. */
+  uses: number[];
+  /** The one number a cage is being searched for: its possible homes
+   *  then show that number alone. */
+  homesOf?: number;
+  /** The supports are a whole cage holding exactly these values. */
+  cageSet?: number[];
+  /** What the step leaves in its target, when it strikes nothing. */
+  left?: number[];
+  /** The step settles its target on this value. */
+  settles?: number;
+  /** The step only pretends its target is this value. */
+  pretend?: number;
 }
 
-/**
- * The on-board reasoning a deductive hint draws in its target cell
- * (ADR-0015). `grid` paints the cell's candidate notes — `crossed`
- * values struck through, `survivor` in the answer colour, anything not
- * in `present` left blank. `answer` just states the value, for a
- * hidden single (where the deduction is "this is its only home", not a
- * per-cell elimination).
- */
-export type HintNotes =
-  | {
-      kind: 'grid';
-      cageSize: number;
-      present?: number[];
-      crossed?: number[];
-      survivor?: number;
-    }
-  | { kind: 'answer'; value: number }
-  | {
-      /** A pair-elimination walkthrough — each step strikes candidates
-       *  off the cell with a reason; the board crosses them off
-       *  cumulatively as the player steps. */
-      kind: 'steps';
-      cageSize: number;
-      steps: HintStep[];
-      survivor: number;
-    };
+/** A hint's walkthrough, one step or many. `survivor` is the value it
+ *  places, or 0 when it places none. */
+export interface HintNotes {
+  kind: 'steps';
+  cageSize: number;
+  steps: HintStep[];
+  survivor: number;
+}
 
 export interface Hint {
   row: number;
@@ -107,34 +105,39 @@ export interface Hint {
   candidates?: number[];
   errorCount?: number;
   steps?: string[];
-  chain?: HintChainEntry[];
-  /** Candidate-note reasoning drawn in the target cell (ADR-0015). */
+  /** The walkthrough the card and the board show (ADR-0035). */
   notes?: HintNotes;
-  /** Constrained regions of empty cells the hint leans on — each a set
-   *  of cells that collectively hold a known value-set. Drawn on the
-   *  board as a blue value-set chip, distinct from the candidate-note
-   *  grid (ADR-0016). The Forced move emits its dominating cage here. */
-  regions?: HintRegion[];
 }
 
-/** A region of empty cells constrained to a known value-set. */
-export interface HintRegion {
-  cells: { row: number; col: number }[];
-  set: number[];
+type Pos = { row: number; col: number };
+
+/** Assemble a step, keeping `reason` in line with its two halves. */
+function makeStep(
+  lead: string,
+  so: string,
+  cells: HintStepCell[],
+  rest: Partial<Omit<HintStep, 'lead' | 'so' | 'reason' | 'cells'>> = {},
+): HintStep {
+  return { lead, so, reason: `${lead} ${so}`.trim(), cells, crossed: [], uses: [], ...rest };
 }
 
-/** A `grid` notes script: the cell's cage values, all but `survivor`
- *  struck through. Used by naked single, forced move, pair elimination. */
-function answerGrid(
+/** A walkthrough for the cell at (row, col). */
+function walkthrough(
   layout: PuzzleLayout,
   row: number,
   col: number,
   survivor: number,
+  steps: HintStep[],
 ): HintNotes {
   const cageSize = layout.groups[layout.cellGroup[row][col]].cells.length;
-  const crossed: number[] = [];
-  for (let v = 1; v <= cageSize; v++) if (v !== survivor) crossed.push(v);
-  return { kind: 'grid', cageSize, crossed, survivor };
+  return { kind: 'steps', cageSize, steps, survivor };
+}
+
+const COUNT = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
+
+/** "both", "all three": every one of `n` cells just named. */
+function allOf(n: number): string {
+  return n === 1 ? 'it' : n === 2 ? 'both' : `all ${COUNT[n] ?? 'of them'}`;
 }
 
 function computeCandidates(
@@ -187,10 +190,10 @@ export function findHint(
       if (grid[r][c] !== 0) continue;
       if (candidates[r][c].size === 1) {
         const value = candidates[r][c].values().next().value!;
-        const reason = buildNakedSingleReason(r, c, value, grid, layout);
+        const step = nakedSingleStep(r, c, value, grid, layout);
         return {
-          row: r, col: c, value, reason, type: 'naked_single',
-          notes: answerGrid(layout, r, c, value),
+          row: r, col: c, value, reason: step.reason, type: 'naked_single',
+          notes: walkthrough(layout, r, c, value, [step]),
         };
       }
     }
@@ -210,10 +213,10 @@ export function findHint(
 
       if (possibleCells.length === 1) {
         const { row, col } = possibleCells[0];
-        const reason = buildHiddenSingleReason(row, col, v, group, grid, layout, candidates);
+        const step = hiddenSingleStep(row, col, v, group, grid, layout);
         return {
-          row, col, value: v, reason, type: 'hidden_single',
-          notes: { kind: 'answer', value: v },
+          row, col, value: v, reason: step.reason, type: 'hidden_single',
+          notes: walkthrough(layout, row, col, v, [step]),
         };
       }
     }
@@ -273,11 +276,34 @@ function dominationFor(
   return null;
 }
 
-function buildDominationReason(value: number, cageSize: number): string {
-  const set = Array.from({ length: cageSize }, (_, i) => i + 1).join(', ');
-  return (
-    `This cell touches every cell of a ${cageSize}-cell cage, which must ` +
-    `hold ${set} — so it can't be any of them. It must be ${value}.`
+function dominationStep(
+  row: number,
+  col: number,
+  value: number,
+  cage: Pos[],
+  grid: number[][],
+  layout: PuzzleLayout,
+): HintStep {
+  const label = cellLabel(row, col);
+  const n = cage.length;
+  const set = Array.from({ length: n }, (_, i) => i + 1);
+  // Values past the cage's own are only out because a filled cell has
+  // them, so the sentence has to say so.
+  const cageSize = layout.groups[layout.cellGroup[row][col]].cells.length;
+  const beyond: number[] = [];
+  for (let v = n + 1; v <= cageSize; v++) if (v !== value) beyond.push(v);
+  const { inCage, touching } = filledAround(row, col, grid, layout);
+  const blockers = [...inCage, ...touching].filter((p) => beyond.includes(grid[p.row][p.col]));
+  const taken =
+    beyond.length > 0
+      ? ` ${nameList(beyond.map(String))} ${beyond.length > 1 ? 'are' : 'is'} already used in its cage or next to it.`
+      : '';
+  return makeStep(
+    `The cage beside ${label} has ${COUNT[n] ?? n} cells, so it holds ${nameList(set.map(String))}. ` +
+      `${label} touches ${allOf(n)}.${taken}`,
+    `${beyond.length > 0 ? `That leaves ${value}` : `${label} is none of those`}, so ${label} is ${value}.`,
+    stepCells({ row, col }, cage, firstPerValue(blockers, grid)),
+    { settles: value, cageSet: set },
   );
 }
 
@@ -293,18 +319,14 @@ function findDominationHint(
       if (grid[r][c] !== 0) continue;
       const dom = dominationFor(layout, candidates, r, c);
       if (dom) {
+        const step = dominationStep(r, c, dom.value, dom.cage, grid, layout);
         return {
           row: r,
           col: c,
           value: dom.value,
-          reason: buildDominationReason(dom.value, dom.cageSize),
+          reason: step.reason,
           type: 'domination',
-          notes: answerGrid(layout, r, c, dom.value),
-          // The dominating cage, drawn as a value-set chip (ADR-0016).
-          regions: [{
-            cells: dom.cage,
-            set: Array.from({ length: dom.cageSize }, (_, i) => i + 1),
-          }],
+          notes: walkthrough(layout, r, c, dom.value, [step]),
         };
       }
     }
@@ -322,15 +344,17 @@ function findDominationHint(
  * or a value with one home in its cage. That is the placement surfaced.
  * ------------------------------------------------------------------ */
 
-/** One candidate to strike, with a sentence describing why and the
- *  cells that sentence names (ADR-0023). */
+/** One candidate to strike, with the evidence for it, what follows, and
+ *  the cells both name (ADR-0023). */
 interface Elimination {
   row: number;
   col: number;
   value: number;
-  detail: string;
+  lead: string;
+  so: string;
+  homesOf?: number;
   cells: HintStepCell[];
-  /** The candidate sets `detail` quantifies over: every cell whose
+  /** The candidate sets `lead` quantifies over: every cell whose
    *  candidates the sentence reads, and which values of that cell
    *  matter to it (all of them when `values` is absent).
    *
@@ -390,6 +414,24 @@ function nameList(parts: string[]): string {
   return `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
 }
 
+/** Cell labels in board order, column by column. */
+function cellLabels(cells: Pos[]): string[] {
+  return [...cells]
+    .sort((a, b) => a.col - b.col || a.row - b.row)
+    .map(({ row, col }) => cellLabel(row, col));
+}
+
+/** "A1, A2 and B2". */
+function cellNames(cells: Pos[]): string {
+  return nameList(cellLabels(cells));
+}
+
+/** One filled cell for each value: a second one proves nothing more. */
+function firstPerValue(cells: Pos[], grid: number[][]): Pos[] {
+  const at = ({ row, col }: Pos): number => grid[row][col];
+  return cells.filter((p, i) => cells.findIndex((q) => at(q) === at(p)) === i);
+}
+
 /** Same as `nameList`, but for alternatives: "C3 or D3". */
 function orList(parts: string[]): string {
   if (parts.length <= 1) return parts.join('');
@@ -407,6 +449,7 @@ function stepCells(
   support: { row: number; col: number }[],
   blockers: { row: number; col: number }[] = [],
   cands?: Set<number>[][],
+  outs: { row: number; col: number }[] = [],
 ): HintStepCell[] {
   const out: HintStepCell[] = [
     { row: struck.row, col: struck.col, role: 'target' },
@@ -414,7 +457,7 @@ function stepCells(
   const seen = new Set([`${struck.row},${struck.col}`]);
   const add = (
     cells: { row: number; col: number }[],
-    role: 'support' | 'blocker',
+    role: 'support' | 'blocker' | 'out',
   ): void => {
     for (const { row, col } of cells) {
       const key = `${row},${col}`;
@@ -432,6 +475,7 @@ function stepCells(
   };
   add(support, 'support');
   add(blockers, 'blocker');
+  add(outs, 'out');
   return out;
 }
 
@@ -465,13 +509,12 @@ function nakedSubsetElimination(
           for (const v of union) {
             if (!cands[row][col].has(v)) continue;
             if (!wanted(only, row, col, v)) continue;
-            const names = combo.map(({ row: r, col: c }) => cellLabel(r, c));
-            const vals = [...union].sort((a, b) => a - b).map(String);
             return {
               row,
               col,
               value: v,
-              detail: `Cells ${nameList(names)} can only hold ${nameList(vals)} between them.`,
+              lead: groupClaim(combo, union, layout.cellGroup),
+              so: struckLine({ row, col }, combo, [v], layout.cellGroup),
               cells: stepCells({ row, col }, combo, [], cands),
               // Any value leaving a combo cell is what made the union
               // small enough to claim.
@@ -531,7 +574,8 @@ function hiddenSubsetElimination(
               row: r,
               col: c,
               value: v,
-              detail: `In one cage, ${nameList(vals)} can only go in cells ${nameList(names)}.`,
+              lead: `In this cage, ${nameList(vals)} only fit in ${nameList(names)}, so they fill those ${COUNT[k]} cells.`,
+              so: `So ${cellLabel(r, c)} is not ${v}.`,
               cells: stepCells({ row: r, col: c }, members, [], cands),
               // The claim quantifies over the whole cage: it holds only
               // because no other open cell can take one of these values.
@@ -584,7 +628,7 @@ function connectionPhrase(
     Math.abs(row - target.row) <= 1 && Math.abs(col - target.col) <= 1;
   const sameCage = ({ row, col }: { row: number; col: number }): boolean =>
     cellGroup[row][col] === cellGroup[target.row][target.col];
-  const all = cells.length === 1 ? 'it' : cells.length === 2 ? 'both' : 'all of them';
+  const all = allOf(cells.length);
   if (cells.every(touching)) return `touches ${all}`;
   if (cells.every(sameCage)) return `shares a cage with ${all}`;
   const names = (list: { row: number; col: number }[]): string =>
@@ -592,6 +636,20 @@ function connectionPhrase(
   return (
     `shares a cage with ${names(cells.filter(sameCage))} and ` +
     `touches ${names(cells.filter((c) => !sameCage(c)))}`
+  );
+}
+
+/** "D2 touches all three, so D2 is not 3." */
+function struckLine(
+  target: Pos,
+  cells: Pos[],
+  values: number[],
+  cellGroup: number[][],
+): string {
+  const label = cellLabel(target.row, target.col);
+  return (
+    `${label} ${connectionPhrase(target, cells, cellGroup)}, ` +
+    `so ${label} is not ${orList(values.map(String))}.`
   );
 }
 
@@ -610,7 +668,6 @@ function groupClaim(
   values: Iterable<number>,
   cellGroup: number[][],
 ): string {
-  type Pos = { row: number; col: number };
   const touching = (a: Pos, b: Pos): boolean =>
     Math.abs(a.row - b.row) <= 1 && Math.abs(a.col - b.col) <= 1;
   const sameCage = (a: Pos, b: Pos): boolean =>
@@ -631,7 +688,7 @@ function groupClaim(
     link = `${names(pair)} share a cage and ${names([outsider])} touches both`;
   }
   const vals = [...values].sort((a, b) => a - b).map(String);
-  return `${link}, so they must be ${nameList(vals)} in some order.`;
+  return `${link}, so they are ${nameList(vals)} in some order.`;
 }
 
 /**
@@ -726,10 +783,11 @@ function connectedGroupElimination(
             row: target.row,
             col: target.col,
             value: v,
-            detail:
-              `${groupClaim(combo, union, cellGroup)} The ${v} can only be in ` +
-              `${orList(homeNames)}, and ${cellLabel(target.row, target.col)} ` +
-              `${connectionPhrase(target, homes, cellGroup)}.`,
+            // Nothing to add when any member could hold it.
+            lead:
+              groupClaim(combo, union, cellGroup) +
+              (homes.length < combo.length ? ` The ${v} is in ${orList(homeNames)}.` : ''),
+            so: struckLine(target, homes, [v], cellGroup),
             cells: stepCells(target, combo, [], cands),
             // The group's own candidates carry the first half of the
             // sentence; the cells outside the target's reach carry the
@@ -774,13 +832,16 @@ function lockedCandidateElimination(
         );
         if (!seesAll) continue;
         if (!wanted(only, nr, nc, v)) continue;
-        const names = spots.map(({ row, col }) => cellLabel(row, col));
+        const names = cellLabels(spots);
+        const outs = group.cells.filter((p) => grid[p.row][p.col] === 0 && !spots.includes(p));
         return {
           row: nr,
           col: nc,
           value: v,
-          detail: `In one cage, ${v} can only go in ${nameList(names)}, and each of those touches ${cellLabel(nr, nc)}.`,
-          cells: stepCells({ row: nr, col: nc }, spots, [], cands),
+          lead: `In this cage, ${v} only fits in ${orList(names)}.`,
+          so: struckLine({ row: nr, col: nc }, spots, [v], cellGroup),
+          homesOf: v,
+          cells: stepCells({ row: nr, col: nc }, spots, blockersOf(v, outs, grid, layout), cands, outs),
           // "Only go in" is a claim about every open cell of the cage,
           // so every strike that took this value off one of them is part
           // of the argument.
@@ -792,6 +853,16 @@ function lockedCandidateElimination(
     }
   }
   return null;
+}
+
+/** Whether `later`'s sentence quotes a cell `earlier` took a value off. */
+function restsOn(later: Elimination, earlier: Elimination): boolean {
+  return later.reads.some(
+    ({ row, col, values }) =>
+      row === earlier.row &&
+      col === earlier.col &&
+      (values === undefined || values.includes(earlier.value)),
+  );
 }
 
 /**
@@ -810,14 +881,7 @@ function strikeArgument(log: Elimination[], shown: number[]): number[] {
     const i = queue.pop()!;
     for (let j = i - 1; j >= 0; j--) {
       if (need.has(j)) continue;
-      const earlier = log[j];
-      const quoted = log[i].reads.some(
-        ({ row, col, values }) =>
-          row === earlier.row &&
-          col === earlier.col &&
-          (values === undefined || values.includes(earlier.value)),
-      );
-      if (!quoted) continue;
+      if (!restsOn(log[i], log[j])) continue;
       need.add(j);
       queue.push(j);
     }
@@ -861,6 +925,8 @@ function elimSteps(
   }
   if (initial.length > 0 && !conclusion) {
     const verb = initial.length > 1 ? 'are' : 'is';
+    const label = cellLabel(tr, tc);
+    const left = [...candidates[tr][tc]].sort((a, b) => a - b);
     // The filled cells doing the ruling out, so the first step can show
     // the player where each struck value already lives.
     const taken = new Set(initial);
@@ -868,14 +934,12 @@ function elimSteps(
       ...group.cells,
       ...layout.neighbors[tr][tc].map(([row, col]) => ({ row, col })),
     ].filter(({ row, col }) => taken.has(grid[row][col]));
-    steps.push({
-      crossed: initial,
-      reason:
-        `${cellLabel(tr, tc)} starts open to 1–${cageSize}. ` +
-        `${nameList(initial.map(String))} ${verb} already taken by a filled ` +
-        `cell in the cage or next to it.`,
-      cells: stepCells({ row: tr, col: tc }, [], blockers),
-    });
+    steps.push(makeStep(
+      `${nameList(initial.map(String))} ${verb} already used in ${label}'s cage or next to it.`,
+      `${label} is ${orList(left.map(String))}.`,
+      stepCells({ row: tr, col: tc }, [], firstPerValue(blockers, grid)),
+      { crossed: initial, left },
+    ));
   }
 
   // One step per strike of the argument, in the order it was made. The
@@ -884,6 +948,11 @@ function elimSteps(
   const live = candidates.map((row) => row.map((set) => new Set(set)));
   const inArgument = new Set(shown);
   const last = conclusion ? -1 : shown[shown.length - 1];
+  /** Step index of each strike shown so far. */
+  const stepOf = new Map<number, number>();
+  /** Steps that have taken something off the target, the opening one
+   *  included: the last step rests on all of them. */
+  const onGoal = steps.map((_, i) => i);
   for (let i = 0; i < log.length; i++) {
     const s = log[i];
     const before = [...live[s.row][s.col]].sort((a, b) => a - b);
@@ -900,19 +969,37 @@ function elimSteps(
             ? { ...cell, candidates: before, crossedCandidates: [s.value] }
             : cell,
         );
-    steps.push({
+    const uses = [...stepOf].filter(([j]) => restsOn(s, log[j])).map(([, step]) => step);
+    let so = s.so;
+    if (i === last) {
+      // Values that went in steps the player has already left.
+      const gone = onGoal.flatMap((step) => steps[step].crossed).sort((a, b) => a - b);
+      if (onGoal.length > (initial.length > 0 ? 1 : 0)) {
+        const where = onGoal.map((step) => String(step + 1));
+        so += ` ${nameList(gone.map(String))} went in step${where.length > 1 ? 's' : ''} ${nameList(where)}.`;
+      }
+      so += ` That leaves ${placed}.`;
+      uses.push(...onGoal);
+    }
+    steps.push(makeStep(s.lead, so, cells, {
       crossed: onTarget ? [s.value] : [],
-      reason:
-        i === last
-          ? `${s.detail} That leaves ${cellLabel(tr, tc)} with only ${placed}.`
-          : onTarget
-            ? s.detail
-            : `${s.detail} So ${cellLabel(s.row, s.col)} cannot be ${s.value}.`,
-      cells,
-    });
+      uses: [...new Set(uses)].sort((a, b) => a - b),
+      homesOf: s.homesOf,
+      settles: i === last ? placed : undefined,
+    }));
+    stepOf.set(i, steps.length - 1);
+    if (onTarget) onGoal.push(steps.length - 1);
   }
 
-  if (conclusion) steps.push(conclusion);
+  if (conclusion) {
+    const inCage = new Set(group.cells.map(({ row, col }) => `${row},${col}`));
+    steps.push({
+      ...conclusion,
+      uses: [...stepOf]
+        .filter(([j]) => log[j].value === placed && inCage.has(`${log[j].row},${log[j].col}`))
+        .map(([, step]) => step),
+    });
+  }
   return { kind: 'steps', cageSize, steps, survivor: placed };
 }
 
@@ -940,30 +1027,28 @@ function onlyHomeHint(
     ),
   );
 
-  // The cage as the walkthrough leaves it: only the strikes it showed.
-  const argued = candidates.map((row) => row.map((set) => new Set(set)));
-  for (const i of shown) argued[log[i].row][log[i].col].delete(log[i].value);
-
   const others = cage.cells.filter(
     ({ row, col }) =>
       grid[row][col] === 0 && !(row === home.row && col === home.col),
   );
   const label = cellLabel(home.row, home.col);
-  const reason =
-    `${nameList(others.map(({ row, col }) => cellLabel(row, col)))} cannot be ` +
-    `${value}. That makes ${label} the only home for ${value} in its cage.`;
-  const crossed: number[] = [];
-  for (let v = 1; v <= cage.cells.length; v++) if (v !== value) crossed.push(v);
+  const names = cellNames(others);
+  const conclusion = makeStep(
+    `This cage needs a ${value}. ${names} cannot be ${value}.`,
+    `Only ${label} is left, so ${label} is ${value}.`,
+    stepCells(home, [], blockersOf(value, others, grid, layout), undefined, others),
+    { settles: value, homesOf: value },
+  );
+  for (let v = 1; v <= cage.cells.length; v++) if (v !== value) conclusion.crossed.push(v);
 
   return {
     row: home.row,
     col: home.col,
     value,
-    reason,
+    reason: conclusion.reason,
     type: 'pair_elimination',
     notes: elimSteps(
-      grid, layout, candidates, log, shown, home.row, home.col, value,
-      { crossed, reason, cells: stepCells(home, others, [], argued) },
+      grid, layout, candidates, log, shown, home.row, home.col, value, conclusion,
     ),
   };
 }
@@ -1010,20 +1095,18 @@ function oneGroupPlacement(
       if (union.size !== k || !struck.every((v) => union.has(v))) continue;
 
       const label = cellLabel(row, col);
-      const reason =
-        `${groupClaim(combo, union, cellGroup)} ${label} ` +
-        `${connectionPhrase(target, combo, cellGroup)}, so it cannot be ` +
-        `${orList(struck.map(String))}. That leaves ${label} with only ${placed}.`;
+      const step = makeStep(
+        `${groupClaim(combo, union, cellGroup)} ${label} ${connectionPhrase(target, combo, cellGroup)}.`,
+        `So ${label} is not ${orList(struck.map(String))}. That leaves ${placed}.`,
+        stepCells(target, combo, [], candidates),
+        { crossed: struck, settles: placed },
+      );
       // With no strikes to replay, this is just the opening step, when
       // filled cells have already taken some of the cage's values.
       const notes = elimSteps(grid, layout, candidates, [], [], row, col, placed);
-      if (notes.kind !== 'steps') return null;
-      notes.steps.push({
-        crossed: struck,
-        reason,
-        cells: stepCells(target, combo, [], candidates),
-      });
-      return { reason, notes };
+      step.uses = notes.steps.map((_, n) => n);
+      notes.steps.push(step);
+      return { reason: step.reason, notes };
     }
   }
   return null;
@@ -1057,7 +1140,7 @@ function findDeductiveHint(
       connectedGroupElimination(grid, layout, cands);
     if (!strike) return null;
 
-    const { row, col, value, detail } = strike;
+    const { row, col, value, lead, so } = strike;
     log.push(strike);
     cands[row][col].delete(value);
     if (cands[row][col].size === 0) return null; // board already inconsistent
@@ -1079,7 +1162,7 @@ function findDeductiveHint(
         row,
         col,
         value: placed,
-        reason: `${detail} That leaves ${cellLabel(row, col)} with only ${placed}.`,
+        reason: `${lead} ${so} That leaves ${placed}.`,
         type: 'pair_elimination',
         notes: elimSteps(
           grid,
@@ -1127,6 +1210,8 @@ interface TrialResult {
    *  Absent when the contradiction is a value with nowhere to go. */
   conflictCell?: { row: number; col: number };
   contradictionDeps?: number[];
+  /** The value with nowhere to go, and the cage that needs it. */
+  stuck?: { value: number; cells: Pos[] };
 }
 
 type CandidateCauses = Map<number, number>[][];
@@ -1305,6 +1390,7 @@ function simulateTrial(
             steps,
             contradictionDeps: valueNowhereDeps(group, v),
             contradictionReason: `${v} has nowhere left to go in its cage`,
+            stuck: { value: v, cells: group.cells },
           };
         }
         if (count === 1) {
@@ -1340,29 +1426,29 @@ function formatTrialExplanation(
   chainEntries.push({
     row: trialRow, col: trialCol, value: trialValue,
     role: 'assumption',
-    text: `Assume ${cellLabel(trialRow, trialCol)} is ${trialValue}.`,
+    text: `Pretend ${cellLabel(trialRow, trialCol)} is ${trialValue}.`,
   });
 
   const relevantSteps = trimStepsToContradiction(result);
   const stepsToShow = relevantSteps.slice(0, 4);
   for (const step of stepsToShow) {
-    const reason = step.technique === 'naked_single' ? 'only candidate' : 'only spot in cage';
+    const reason = step.technique === 'naked_single' ? 'only number left' : 'only place in the cage';
     texts.push(`→ ${cellLabel(step.row, step.col)} is forced to ${step.value} (${reason})`);
     chainEntries.push({
       row: step.row, col: step.col, value: step.value,
       role: 'deduction',
-      text: `${cellLabel(step.row, step.col)} is then forced to ${step.value} — ${reason}.`,
+      text: `${cellLabel(step.row, step.col)} would then be ${step.value}, its ${reason}.`,
     });
   }
   if (relevantSteps.length > 4) {
     const extra = relevantSteps.slice(4);
     texts.push(`→ ...${extra.length} more forced moves...`);
     for (const step of extra) {
-      const reason = step.technique === 'naked_single' ? 'only candidate' : 'only spot in cage';
+      const reason = step.technique === 'naked_single' ? 'only number left' : 'only place in the cage';
       chainEntries.push({
         row: step.row, col: step.col, value: step.value,
         role: 'deduction',
-        text: `${cellLabel(step.row, step.col)} is then forced to ${step.value} — ${reason}.`,
+        text: `${cellLabel(step.row, step.col)} would then be ${step.value}, its ${reason}.`,
       });
     }
   }
@@ -1374,7 +1460,7 @@ function formatTrialExplanation(
     col: cc ? cc.col : trialCol,
     value: 0,
     role: 'contradiction',
-    text: `Contradiction — ${result.contradictionReason!}.`,
+    text: `That fails: ${result.contradictionReason!}.`,
   });
 
   texts.push(`So ${cellLabel(trialRow, trialCol)} cannot be ${trialValue}.`);
@@ -1448,16 +1534,16 @@ function tryEliminationsForCell(
         const texts = [`Assume ${cellLabel(cellR, cellC)} = ${v}`];
         const chainEntries: HintChainEntry[] = [{
           row: cellR, col: cellC, value: v, role: 'assumption',
-          text: `Assume ${cellLabel(cellR, cellC)} is ${v}.`,
+          text: `Pretend ${cellLabel(cellR, cellC)} is ${v}.`,
         }];
         const relevantSteps = trimStepsToContradiction(result);
         if (relevantSteps.length > 0) {
           texts.push(`→ ...after ${relevantSteps.length} forced move${relevantSteps.length > 1 ? 's' : ''}, a deeper contradiction is reached`);
           for (const step of relevantSteps) {
-            const reason = step.technique === 'naked_single' ? 'only candidate' : 'only spot in cage';
+            const reason = step.technique === 'naked_single' ? 'only number left' : 'only place in the cage';
             chainEntries.push({
               row: step.row, col: step.col, value: step.value, role: 'deduction',
-              text: `${cellLabel(step.row, step.col)} is then forced to ${step.value} — ${reason}.`,
+              text: `${cellLabel(step.row, step.col)} would then be ${step.value}, its ${reason}.`,
             });
           }
         } else {
@@ -1465,7 +1551,7 @@ function tryEliminationsForCell(
         }
         chainEntries.push({
           row: cellR, col: cellC, value: v, role: 'contradiction',
-          text: `Contradiction — assuming ${cellLabel(cellR, cellC)} = ${v} breaks the board.`,
+          text: `That fails: with ${v} in ${cellLabel(cellR, cellC)}, some cell has no number left.`,
         });
         texts.push(`So ${cellLabel(cellR, cellC)} cannot be ${v}.`);
         explanations.set(v, { texts, chainEntries });
@@ -1496,23 +1582,23 @@ function tryEliminationsForCell(
               const texts = [`Assume ${cellLabel(cellR, cellC)} = ${v}`];
               const chainEntries: HintChainEntry[] = [{
                 row: cellR, col: cellC, value: v, role: 'assumption',
-                text: `Assume ${cellLabel(cellR, cellC)} is ${v}.`,
+                text: `Pretend ${cellLabel(cellR, cellC)} is ${v}.`,
               }];
               const relevantSteps = trimStepsToContradiction(result);
               if (relevantSteps.length > 0) {
                 texts.push(`→ ...${relevantSteps.length} forced move${relevantSteps.length > 1 ? 's' : ''} follow`);
                 for (const step of relevantSteps) {
-                  const reason = step.technique === 'naked_single' ? 'only candidate' : 'only spot in cage';
+                  const reason = step.technique === 'naked_single' ? 'only number left' : 'only place in the cage';
                   chainEntries.push({
                     row: step.row, col: step.col, value: step.value, role: 'deduction',
-                    text: `${cellLabel(step.row, step.col)} is then forced to ${step.value} — ${reason}.`,
+                    text: `${cellLabel(step.row, step.col)} would then be ${step.value}, its ${reason}.`,
                   });
                 }
               }
               texts.push(`→ Then cell ${cellLabel(sr, sc)} has candidates ${[...simCands[sr][sc]].join(', ')}, but every option leads to a contradiction`);
               chainEntries.push({
                 row: sr, col: sc, value: 0, role: 'contradiction',
-                text: `Contradiction — every value for ${cellLabel(sr, sc)} fails.`,
+                text: `That fails: no number works in ${cellLabel(sr, sc)}.`,
               });
               texts.push(`So ${cellLabel(cellR, cellC)} cannot be ${v}.`);
               explanations.set(v, { texts, chainEntries });
@@ -1527,6 +1613,55 @@ function tryEliminationsForCell(
   }
 
   return { eliminated, explanations };
+}
+
+/** A contradiction hint's cards as steps: the cell in question, each
+ *  trial played out from its own pretend number, and what is left. */
+function chainSteps(
+  chain: HintChainEntry[],
+  left: number[],
+  candidates: Set<number>[][],
+): HintStep[] {
+  const steps: HintStep[] = [];
+  // The pretend numbers of the trial being played, the tested one first.
+  let trial: HintStepCell[] = [];
+  let tested = 0;
+  for (const { row, col, value, role, text } of chain) {
+    const target: HintStepCell = { row, col, role: 'target' };
+    const uses = steps.length > 0 ? [steps.length - 1] : [];
+    if (role === 'assumption') {
+      trial = [];
+      tested = value;
+    }
+    if (role === 'assumption' || role === 'deduction') {
+      steps.push(makeStep('', text, [target, ...trial], {
+        pretend: value,
+        uses: role === 'deduction' ? uses : [],
+      }));
+      trial = [...trial, { row, col, role: 'blocker', ghost: value }];
+    } else if (role === 'contradiction') {
+      const [asked, ...rest] = trial;
+      const dead = row !== asked.row || col !== asked.col;
+      steps.push(makeStep('', text, dead
+        ? [
+            {
+              row,
+              col,
+              role: 'conflict',
+              candidates: [...candidates[row][col]].sort((a, b) => a - b),
+            },
+            { row: asked.row, col: asked.col, role: 'blocker', crossedCandidates: [tested] },
+            ...rest,
+          ]
+        : [target, ...rest], { crossed: [tested], uses }));
+      trial = [];
+    } else {
+      steps.push(makeStep('', text, [target],
+        role === 'conclusion' ? { settles: value } : { left },
+      ));
+    }
+  }
+  return steps;
 }
 
 function findContradictionHint(
@@ -1562,7 +1697,7 @@ function findContradictionHint(
     hintSteps.push(`Cell ${cellLabel(cellR, cellC)} could be ${vals.join(', ')}.`);
     chain.push({
       row: cellR, col: cellC, value: 0, role: 'target',
-      text: `${cellLabel(cellR, cellC)} could be ${vals.join(' or ')}.`,
+      text: `${cellLabel(cellR, cellC)} could be ${orList(vals.map(String))}.`,
     });
 
     for (const v of eliminated) {
@@ -1576,24 +1711,26 @@ function findContradictionHint(
       hintSteps.push(`Therefore ${cellLabel(cellR, cellC)} must be ${answer}.`);
       chain.push({
         row: cellR, col: cellC, value: answer, role: 'conclusion',
-        text: `Therefore ${cellLabel(cellR, cellC)} must be ${answer}.`,
+        text: `So ${cellLabel(cellR, cellC)} is ${answer}.`,
       });
       return {
         row: cellR, col: cellC, value: answer,
         reason: hintSteps.join('\n'), type: 'contradiction',
-        steps: hintSteps, chain,
+        steps: hintSteps,
+        notes: walkthrough(layout, cellR, cellC, answer, chainSteps(chain, vals, candidates)),
       };
     }
 
     hintSteps.push(`This eliminates ${eliminated.join(', ')}, leaving ${remaining.join(', ')} as possibilities.`);
     chain.push({
       row: cellR, col: cellC, value: 0, role: 'info',
-      text: `${cellLabel(cellR, cellC)} can't be ${eliminated.join(' or ')} — only ${remaining.join(' or ')} remain.`,
+      text: `${cellLabel(cellR, cellC)} is not ${orList(eliminated.map(String))}. ${orList(remaining.map(String))} could still fit.`,
     });
     return {
       row: cellR, col: cellC, value: 0,
       reason: hintSteps.join('\n'), type: 'contradiction',
-      steps: hintSteps, chain,
+      steps: hintSteps,
+      notes: walkthrough(layout, cellR, cellC, 0, chainSteps(chain, remaining, candidates)),
     };
   }
 
@@ -1622,77 +1759,113 @@ function findContradictionHint(
   return bestPartial;
 }
 
-function buildNakedSingleReason(
-  r: number,
-  c: number,
-  value: number,
-  grid: number[][],
-  layout: PuzzleLayout
-): string {
-  const { groups, cellGroup, neighbors } = layout;
-  const groupId = cellGroup[r][c];
-  const group = groups[groupId];
-  const groupSize = group.cells.length;
-
-  const eliminatedBy: string[] = [];
-
-  for (let v = 1; v <= groupSize; v++) {
-    if (v === value) continue;
-
-    const inGroup = group.cells.find(
-      ({ row, col }) => grid[row][col] === v
-    );
-    if (inGroup) {
-      eliminatedBy.push(`${v} is already in this cage`);
-      continue;
-    }
-
-    const blockingNeighbor = neighbors[r][c].find(
-      ([nr, nc]) => grid[nr][nc] === v
-    );
-    if (blockingNeighbor) {
-      eliminatedBy.push(`${v} is in an adjacent cell`);
-    }
-  }
-
-  if (eliminatedBy.length <= 3) {
-    return `This cell must be ${value} — ${eliminatedBy.join(', ')}.`;
-  }
-  return `This cell must be ${value} — all other values are eliminated by neighbours or cage-mates.`;
-}
-
-function buildHiddenSingleReason(
-  r: number,
-  c: number,
-  value: number,
-  group: { id: number; cells: { row: number; col: number }[] },
+/** The filled cells in `row`/`col`'s cage, and those outside it that
+ *  touch it. */
+function filledAround(
+  row: number,
+  col: number,
   grid: number[][],
   layout: PuzzleLayout,
-  candidates: Set<number>[][]
-): string {
-  const { neighbors } = layout;
-  const otherCells = group.cells.filter(
-    ({ row, col }) =>
-      !(row === r && col === c) && grid[row][col] === 0
-  );
+): { inCage: Pos[]; touching: Pos[] } {
+  const cageId = layout.cellGroup[row][col];
+  const filled = ({ row: r, col: c }: Pos): boolean => grid[r][c] !== 0;
+  return {
+    inCage: layout.groups[cageId].cells.filter(filled),
+    touching: layout.neighbors[row][col]
+      .map(([r, c]) => ({ row: r, col: c }))
+      .filter((p) => filled(p) && layout.cellGroup[p.row][p.col] !== cageId),
+  };
+}
 
-  const reasons: string[] = [];
-  for (const { row, col } of otherCells) {
-    if (!candidates[row][col].has(value)) {
-      const blockingNeighbor = neighbors[row][col].find(
-        ([nr, nc]) => grid[nr][nc] === value
-      );
-      if (blockingNeighbor) {
-        reasons.push(`${cellLabel(row, col)} can't be ${value} — blocked by adjacent ${value}`);
+function nakedSingleStep(
+  row: number,
+  col: number,
+  value: number,
+  grid: number[][],
+  layout: PuzzleLayout,
+): HintStep {
+  const label = cellLabel(row, col);
+  const cageSize = layout.groups[layout.cellGroup[row][col]].cells.length;
+  const { inCage, touching } = filledAround(row, col, grid, layout);
+  const at = ({ row: r, col: c }: Pos): number => grid[r][c];
+  const caged = new Set(inCage.map(at));
+  const beside = touching.filter((p) => !caged.has(at(p)) && at(p) <= cageSize);
+  const list = (values: number[]): string =>
+    nameList([...new Set(values)].sort((a, b) => a - b).map(String));
+
+  const lead: string[] = [];
+  if (caged.size > 0) {
+    lead.push(`${list([...caged])} ${caged.size > 1 ? 'are' : 'is'} already in ${label}'s cage.`);
+  }
+  if (beside.length > 0) {
+    const verb = new Set(beside.map(at)).size > 1 ? 'are' : 'is';
+    lead.push(`${list(beside.map(at))} ${verb} next to ${caged.size > 0 ? 'it' : label}.`);
+  }
+  if (lead.length === 0) lead.push(`${label} is alone in its cage.`);
+  return makeStep(
+    lead.join(' '),
+    `Only ${value} is left, so ${label} is ${value}.`,
+    stepCells({ row, col }, [], firstPerValue([...inCage, ...beside], grid)),
+    { settles: value },
+  );
+}
+
+/** As few filled cells as it takes to rule `value` out of `cells`. A
+ *  cell no filled one reaches (an earlier step struck it) is left out. */
+function blockersOf(
+  value: number,
+  cells: Pos[],
+  grid: number[][],
+  layout: PuzzleLayout,
+): Pos[] {
+  const blockers: Pos[] = [];
+  let open = cells;
+  while (open.length > 0) {
+    const reach = new Map<string, { at: Pos; n: number }>();
+    for (const p of open) {
+      for (const [r, c] of layout.neighbors[p.row][p.col]) {
+        if (grid[r][c] !== value) continue;
+        const key = `${r},${c}`;
+        reach.set(key, { at: { row: r, col: c }, n: (reach.get(key)?.n ?? 0) + 1 });
       }
     }
+    if (reach.size === 0) break;
+    const { at } = [...reach.values()].reduce((a, b) => (b.n > a.n ? b : a));
+    blockers.push(at);
+    open = open.filter(
+      (p) => Math.abs(p.row - at.row) > 1 || Math.abs(p.col - at.col) > 1,
+    );
   }
+  return blockers;
+}
 
-  const groupCellCount = group.cells.length;
-  if (reasons.length <= 2) {
-    return `${value} must go here — it's the only cell in this ${groupCellCount}-cell cage where ${value} can fit. ${reasons.join('. ')}.`;
-  }
-  return `${value} must go here — every other cell in this ${groupCellCount}-cell cage is blocked from being ${value} by adjacent cells.`;
+function hiddenSingleStep(
+  row: number,
+  col: number,
+  value: number,
+  group: { cells: Pos[] },
+  grid: number[][],
+  layout: PuzzleLayout,
+): HintStep {
+  const label = cellLabel(row, col);
+  const others = group.cells.filter(
+    (p) => grid[p.row][p.col] === 0 && !(p.row === row && p.col === col),
+  );
+  const blockers = blockersOf(value, others, grid, layout);
+  const names = cellNames(blockers);
+  const rest = others.length > 1 ? 'every other open cell' : 'the other open cell';
+  const why =
+    blockers.length === 1
+      ? ` ${names} is a ${value}, and it touches ${rest} in it.`
+      : blockers.length > 1
+        ? ` ${names} are ${value}s, and they touch ${rest} in it.`
+        : '';
+  return makeStep(
+    `This cage needs a ${value}.${why}`,
+    `Only ${label} is left, so ${label} is ${value}.`,
+    stepCells({ row, col }, [], blockers, undefined, others),
+    { settles: value, homesOf: value },
+  );
 }
 
 /**
@@ -1776,25 +1949,6 @@ export function classifyMove(
  *  the cap is deliberately tight. */
 const TRIAL_STEP_CAP = 3;
 
-/** One frame's worth of what a trial has already assumed: the asked
- *  cell plus every forced move shown so far, each ghosting its value. */
-function trialSoFar(
-  row: number,
-  col: number,
-  value: number,
-  shown: DeductionStep[],
-): HintStepCell[] {
-  return [
-    { row, col, role: 'blocker', ghost: value },
-    ...shown.map((s) => ({
-      row: s.row,
-      col: s.col,
-      role: 'blocker' as const,
-      ghost: s.value,
-    })),
-  ];
-}
-
 export function explainWhyNot(
   grid: number[][],
   layout: PuzzleLayout,
@@ -1805,18 +1959,13 @@ export function explainWhyNot(
   const label = cellLabel(row, col);
   const group = layout.groups[layout.cellGroup[row][col]];
   const cageSize = group.cells.length;
-  const one = (reason: string, cells: HintStepCell[], crossed = [value]): Hint => ({
+  const one = (step: HintStep): Hint => ({
     row,
     col,
     value,
-    reason,
+    reason: step.reason,
     type: 'why_not',
-    notes: {
-      kind: 'steps',
-      cageSize,
-      survivor: 0,
-      steps: [{ crossed, reason, cells }],
-    },
+    notes: walkthrough(layout, row, col, 0, [step]),
   });
 
   if (grid[row][col] !== 0) {
@@ -1830,11 +1979,12 @@ export function explainWhyNot(
   }
 
   if (value > cageSize) {
-    return one(
-      `${label} is in a cage of ${cageSize} cells, so it only ever holds 1 to ${cageSize}.`,
-      [{ row, col, role: 'target' }],
-      [],
-    );
+    return one(makeStep(
+      `${label}'s cage has ${cageSize} cell${cageSize === 1 ? '' : 's'}, so it only holds ${cageSize === 1 ? '1' : `1 to ${cageSize}`}.`,
+      `${label} is not ${value}.`,
+      stepCells({ row, col }, group.cells),
+      { crossed: [value] },
+    ));
   }
 
   const candidates = computeCandidates(grid, layout);
@@ -1849,14 +1999,19 @@ export function explainWhyNot(
           grid[r][c] === value && layout.cellGroup[r][c] !== group.id,
       );
     const blockers = [...inCage, ...touching];
-    const names = blockers.map(({ row: r, col: c }) => cellLabel(r, c));
-    const reason =
+    const names = cellLabels(blockers);
+    const lead =
       inCage.length > 0 && touching.length === 0
-        ? `${label}'s cage already has its ${value}, at ${nameList(names)}.`
+        ? `${label}'s cage already has its ${value}, in ${nameList(names)}.`
         : inCage.length === 0
-          ? `${nameList(names)} already ${names.length > 1 ? 'hold' : 'holds'} a ${value}, and ${names.length > 1 ? 'they touch' : 'it touches'} ${label}.`
-          : `A ${value} already sits at ${nameList(names)} — in ${label}'s cage or touching it.`;
-    return one(reason, stepCells({ row, col }, [], blockers));
+          ? `${nameList(names)} ${names.length > 1 ? `are ${value}s, and they touch` : `is a ${value}, and it touches`} ${label}.`
+          : `There is already a ${value} in ${label}'s cage and next to it, in ${nameList(names)}.`;
+    return one(makeStep(
+      lead,
+      `So ${label} is not ${value}.`,
+      stepCells({ row, col }, [], blockers),
+      { crossed: [value] },
+    ));
   }
 
   // 2. Crowded out — one deduction, available right now, kills it. The
@@ -1869,87 +2024,151 @@ export function explainWhyNot(
     hiddenSubsetElimination(grid, layout, cands, only) ??
     lockedCandidateElimination(grid, layout, cands, only) ??
     connectedGroupElimination(grid, layout, cands, only);
-  if (strike) return one(strike.detail, strike.cells);
+  if (strike) {
+    return one(makeStep(strike.lead, strike.so, strike.cells, {
+      crossed: [value],
+      homesOf: strike.homesOf,
+    }));
+  }
 
-  // 3. Nothing rules it out. Say so, point at a cell that can be
-  //    settled, and offer the trial only if there is one to offer.
-  const next = findHint(grid, layout);
-  const here = !!next && next.row === row && next.col === col;
-  const elsewhere = next && !here ? next : null;
-  const redirect = elsewhere
-    ? ` ${cellLabel(elsewhere.row, elsewhere.col)} is the cell you can settle right now.`
-    : here
-      ? ` ${label} is in fact the cell you can settle right now — take a logic hint on it.`
-      : '';
+  // 3. Nothing rules it out, and playing it out does not fail either.
+  //    Say so, and point at a cell that can be settled.
   const trial = simulateTrial(grid, layout, candidates, row, col, value);
-  const forced = trial.contradiction ? trimStepsToContradiction(trial) : [];
-  const shown = forced.slice(0, TRIAL_STEP_CAP);
+  if (!trial.contradiction) {
+    const next = findHint(grid, layout);
+    const here = !!next && next.row === row && next.col === col;
+    const elsewhere = next && !here ? [{ row: next.row, col: next.col }] : [];
+    const redirect = elsewhere.length > 0
+      ? ` ${cellLabel(elsewhere[0].row, elsewhere[0].col)} is the cell you can settle right now.`
+      : here
+        ? ` ${label} is the cell you can settle right now, so take a logic hint on it.`
+        : '';
+    return one(makeStep(
+      `No cell rules out ${value} in ${label} yet.`,
+      `It may be right.${redirect}`,
+      stepCells({ row, col }, elsewhere),
+      { left: [value] },
+    ));
+  }
 
-  const opening = trial.contradiction
-    ? `Nothing on the board rules ${value} out of ${label}. It only breaks once you play it out` +
-      `${forced.length > 0 ? `, ${forced.length} forced move${forced.length === 1 ? '' : 's'} on` : ''}.` +
-      `${redirect} Step on to walk it through.`
-    : `Nothing rules ${value} out of ${label} — it is still a live candidate, and it may well be right.${redirect}`;
+  // 4. It fails only when played out: one step for the pretend number,
+  //    one per forced move, one for the cell or cage that runs out.
+  const forced = trimStepsToContradiction(trial);
+  const shown = forced.slice(0, TRIAL_STEP_CAP);
+  const extra = forced.length - shown.length;
+  const played: Pos[] = [{ row, col }, ...shown];
+  /** Steps that placed the pretend numbers with these ids. */
+  const stepsFor = (ids: number[]): number[] =>
+    [0, ...shown.map((s) => s.id)].flatMap((id, i) => (ids.includes(id) ? [i] : []));
+  const ghosts: HintStepCell[] = [{ row, col, role: 'blocker', ghost: value }];
+  /** "B2 can only be 1 or 2, and it touches A2." */
+  const squeezed = (cell: Pos, uses: number[]): string => {
+    const could = orList([...candidates[cell.row][cell.col]].sort((a, b) => a - b).map(String));
+    const own = layout.cellGroup[cell.row][cell.col];
+    const by = uses.map((i) => played[i]);
+    const touches = (p: Pos): boolean =>
+      Math.abs(p.row - cell.row) <= 1 && Math.abs(p.col - cell.col) <= 1;
+    const touched = by.filter(touches);
+    const caged = by.filter((p) => !touches(p) && layout.cellGroup[p.row][p.col] === own);
+    const parts = [
+      ...(touched.length > 0 ? [`touches ${cellNames(touched)}`] : []),
+      ...(caged.length > 0 ? [`shares a cage with ${cellNames(caged)}`] : []),
+    ];
+    const link = parts.length > 0 ? `, and it ${parts.join(' and ')}` : '';
+    return `${cellLabel(cell.row, cell.col)} can only be ${could}${link}.`;
+  };
+  /** The open cells of a cage that cannot take a value the trial needs. */
+  const shutOut = (cells: Pos[], except: Pos): Pos[] =>
+    cells.filter(
+      (p) =>
+        grid[p.row][p.col] === 0 &&
+        ![except, ...ghosts].some((q) => q.row === p.row && q.col === p.col),
+    );
 
   const steps: HintStep[] = [
-    {
-      crossed: [],
-      reason: opening,
-      cells: [
-        { row, col, role: 'target' },
-        ...(elsewhere
-          ? [{ row: elsewhere.row, col: elsewhere.col, role: 'support' as const }]
-          : []),
-      ],
-    },
+    makeStep(
+      `No cell rules out ${value} in ${label} yet, so test it.`,
+      `Pretend ${label} is ${value}.`,
+      [{ row, col, role: 'target' }],
+      { pretend: value },
+    ),
   ];
 
-  shown.forEach((s, i) => {
-    const how =
-      s.technique === 'naked_single'
-        ? 'nothing else fits'
-        : 'it is the only home left for that value in its cage';
-    steps.push({
-      crossed: [],
-      reason: `${cellLabel(s.row, s.col)} is then forced to ${s.value} — ${how}.`,
-      cells: [
-        ...trialSoFar(row, col, value, shown.slice(0, i)),
-        { row: s.row, col: s.col, role: 'support', ghost: s.value },
+  for (const s of shown) {
+    const name = cellLabel(s.row, s.col);
+    const uses = stepsFor(s.deps);
+    const cage = layout.groups[layout.cellGroup[s.row][s.col]].cells;
+    const others = s.technique === 'hidden_single' ? shutOut(cage, s) : [];
+    const lead = s.technique === 'naked_single'
+      ? squeezed(s, uses)
+      : `This cage needs a ${s.value}, and no other cell in it can take it now.`;
+    steps.push(makeStep(
+      lead,
+      `So ${name} would be ${s.value}.`,
+      [
+        { row: s.row, col: s.col, role: 'target' },
+        ...ghosts,
+        ...stepCells(s, [], blockersOf(s.value, others, grid, layout), undefined, others).slice(1),
       ],
-    });
-  });
+      {
+        pretend: s.value,
+        uses,
+        homesOf: s.technique === 'hidden_single' ? s.value : undefined,
+      },
+    ));
+    ghosts.push({ row: s.row, col: s.col, role: 'blocker', ghost: s.value });
+  }
 
-  if (trial.contradiction) {
-    const extra = forced.length - shown.length;
-    const more =
+  const more = extra > 0
+    ? `${extra} more forced move${extra === 1 ? ' follows' : 's follow'}. `
+    : '';
+  const uses = stepsFor(trial.contradictionDeps ?? []);
+  const end = `The test fails, so ${label} is not ${value}.`;
+  // The asked cell drops its pretend number: the trial is over, so it
+  // shows the number struck instead of still sitting there (I13).
+  const assumed = ghosts.slice(1);
+  const cc = trial.conflictCell;
+  if (cc) {
+    const name = cellLabel(cc.row, cc.col);
+    steps.push(makeStep(
       extra > 0
-        ? `${extra} more forced move${extra === 1 ? ' follows' : 's follow'}, and then `
-        : '';
-    const cc = trial.conflictCell;
-    // The asked cell drops its ghost here: the trial is over, so the
-    // card shows the value struck off its candidates instead of still
-    // sitting in the cell (I13).
-    const [, ...assumed] = trialSoFar(row, col, value, shown);
-    steps.push({
-      crossed: [value],
-      reason: `${more}it dead-ends: ${trial.contradictionReason}. So ${label} can't be ${value}.`,
-      cells: [
-        { row, col, role: 'blocker' as const },
+        ? `${more}Then no number is left for ${name}.`
+        : `${squeezed(cc, uses)} No number is left for it.`,
+      end,
+      [
+        {
+          row: cc.row,
+          col: cc.col,
+          role: 'conflict',
+          candidates: [...candidates[cc.row][cc.col]].sort((a, b) => a - b),
+        },
+        { row, col, role: 'blocker', crossedCandidates: [value] },
         ...assumed,
-        ...(cc ? [{ row: cc.row, col: cc.col, role: 'conflict' as const }] : []),
       ],
-    });
+      { crossed: [value], uses },
+    ));
+  } else {
+    const stuck = trial.stuck!;
+    const outs = shutOut(stuck.cells, { row, col });
+    steps.push(makeStep(
+      `${more}This cage needs a ${stuck.value}, and no cell in it can take it now.`,
+      end,
+      [
+        { row, col, role: 'target' },
+        ...assumed,
+        ...stepCells({ row, col }, [], blockersOf(stuck.value, outs, grid, layout), undefined, outs).slice(1),
+      ],
+      { crossed: [value], uses, homesOf: stuck.value },
+    ));
   }
 
   return {
     row,
     col,
     value,
-    reason: trial.contradiction
-      ? `Nothing rules ${value} out of ${label} yet, but it dead-ends if you play it out.`
-      : `Nothing rules ${value} out of ${label} — it is still a live candidate.`,
+    reason: `No cell rules out ${value} in ${label} yet, but it fails if you play it out.`,
     type: 'why_not',
-    notes: { kind: 'steps', cageSize, survivor: 0, steps },
+    notes: walkthrough(layout, row, col, 0, steps),
   };
 }
 
@@ -1965,20 +2184,15 @@ export function findCandidatesHint(
   const candidates = computeCandidates(grid, layout);
   const vals = [...candidates[row][col]].sort();
   if (vals.length === 0) {
-    return { row, col, value: 0, reason: 'No valid candidates — there may be an error on the board.', type: 'candidates', candidates: [] };
+    return { row, col, value: 0, reason: 'No number fits here, so something on the board is wrong.', type: 'candidates', candidates: [] };
   }
   return {
     row,
     col,
     value: 0,
-    reason: `Possible values: ${vals.join(', ')}`,
+    reason: `${cellLabel(row, col)} can be ${orList(vals.map(String))}.`,
     type: 'candidates',
     candidates: vals,
-    notes: {
-      kind: 'grid',
-      cageSize: layout.groups[layout.cellGroup[row][col]].cells.length,
-      present: vals,
-    },
   };
 }
 

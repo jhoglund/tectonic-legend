@@ -9,7 +9,7 @@ When changing a token:
 2. Update the value in this file.
 3. Update any Open Design brief that references it.
 
-No hardcoded hex colors in `src/`. No arbitrary pixel sizes. Semantic tokens over palette tokens (`cell-assumption`, not `bg-amber-400`).
+No hardcoded hex colors in `src/`. No arbitrary pixel sizes. Semantic tokens over palette tokens (`hint-evidence`, not `bg-amber-400`).
 
 ---
 
@@ -81,31 +81,16 @@ The board container paints the outer frame; each cell paints only its top + left
 
 ### Fills that say what a cell is
 
-The board carries no rings. The selection, a notes hint, a constrained region and a hint
-step's highlight each say what they are with the cell's **fill**, and exactly one of them
-owns it at a time. See [`cell-states.md`](cell-states.md) for the precedence and the
+The board carries no rings. The cursor and a hint say what they are with the cell's
+**fill**, and exactly one of them owns it at a time. The hint's own colours are in §4. See [`cell-states.md`](cell-states.md) for the precedence and the
 success criteria.
 
 | Token | Value | Usage |
 |-------|-------|-------|
-| `cell-role-mix` | `39%` | How much of a step role's colour goes into its fill. Deep enough that every role fill clears the nearest cage pastel by more than the two closest cages clear each other (ADR-0029) |
-| `cell-<role>-fill` | derived | The four role colours (`cell-assumption`, `cell-deduction`, `cell-contradiction`, `cell-conclusion`) each mixed `cell-role-mix` into **`surface-board`**, not into the cage. Mixed into the cage, one role would wear five faces across a board and stop reading as one thing |
-| `cell-role-ink` | `oklch(22% 0 0)` / `oklch(96% 0 0)` | Value ink that clears all four role fills |
 | `cell-cursor` | `#fbd24e` / `oklch(64% 0.12 85)` | The cursor's fill, the same gold on every cage. Light mode separates by saturation (the cages are pale pastels, so luminance contrast is only 1.0-1.3:1); dark mode separates by lightness and is at least 3.1:1 from every cage |
 | `cell-cursor-ink` | `oklch(28% 0.06 80)` / `oklch(25% 0.05 85)` | Value ink on the cursor's fill |
-| `cell-cursor-mark` | `oklch(25% 0 0)` / `oklch(97% 0 0)` | Hairline round the gold dot the cursor shrinks to on a cell a step has already named. Never on the hint's own cell, which prints the deduction |
-| `cage-step-mix` | `40%` | How much of its own colour a cell still wearing its cage keeps while a step owns the board (ADR-0029). The role fills and the cage pastels share their hues, so a lit cage beside a role fill of the same hue says the same thing twice. Cage lines keep their weight, so cage shape still reads |
-| `dim-opacity` | `0.3` | A cell the current hint step does not name (ADR-0023). Its line ends up as the ink at this strength over `surface`, whatever its own fill |
-| `dim-mix` | derived | `dim-opacity` as a percentage, for `color-mix` |
-| `cell-inner-dim` | derived | `cage-N-inner` mixed `dim-mix` with `surface`: the colour a dimmed inner line comes out as, while a step owns the board. **Mixed, not faded.** A cell the step names keeps its fill, so fading the ink over it would land darker than its neighbours' lines and double where two lines meet at a corner. Cage lines have no dim form: they keep their weight through a step (`cell-states.md` §1). Set by the `.cage-N` class, not at `:root`: a custom property's `var()`s resolve where it is declared, so one at `:root` would look for `--cell-inner` there and find nothing |
+| `cell-cursor-mark` | `oklch(25% 0 0)` / `oklch(97% 0 0)` | Hairline round the gold dot the cursor shrinks to while a hint is open. Never on the current cell or the cell the hint is for |
 | `cell-content-inset` | derived | `border-cage-width + 3px` (5px). The content box of every cell, so a hint appearing cannot shift a digit. |
-
-While a step is open **every** grid line on the board goes to the dim ink, on named and
-unnamed cells alike, so the fills are the only thing left at full strength. The cage
-fills step back too, by `cage-step-mix`, so the only strong colour on the board is a
-role's. A cell the
-step does not name therefore cannot fade whole, which would dim an already dim line
-twice: it mixes its fill down by `dim-mix` and fades its content instead.
 
 `Board` halves the two line widths in `compact` mode (board thumbnails) and pulls the
 content inset in with them.
@@ -125,7 +110,7 @@ for its value), as the `.cell-selected` / `.cell-selected-ink` rules in `src/ind
 It replaced a darker tint of the cell's own cage (the "Soft tint" from
 `prototypes/2026-05-17-selected-cell-tint`) when the rings went: with no ring to carry the
 cursor, the fill is the only mark it has, and a tint that changes with the cage under it
-is too quiet to be that mark. Where a step has already taken the fill, the cursor shrinks
+is too quiet to be that mark. Where a hint has already taken the fill, the cursor shrinks
 to a gold dot ringed in `cell-cursor-mark`. `surface-cell-selected` / `text-cell-selected`
 (§2/§3) are retained but superseded for the board.
 
@@ -145,27 +130,29 @@ to a gold dot ringed in `cell-cursor-mark`. `surface-cell-selected` / `text-cell
 
 `text-cell-selected` is the ink for the **selected (active) cell's value** — a darker blue, so the active cell reads clearly however it is tinted by its cage. `text-on-pressed` is the value/label colour on a pressed control (see `surface-pressed`, §2).
 
-## 4. Color — hint chain (the contradiction stepper)
+## 4. Color: hint
 
-Used by `Cell.tsx` overlay rings. Semantic; do not substitute.
-
-| Token | Value (light) | Used for |
-|-------|---------------|----------|
-| `cell-assumption` | `#f59e0b` (amber-500) | "What if this cell is X?" — the hypothesis under test |
-| `cell-deduction` | `#5b71f0` | Logical consequence of the assumption. Swung off the blue cage's hue (256) to 272, so the fill and the cage are not the same colour at two strengths (ADR-0029) |
-| `cell-contradiction` | `#dc2626` (red-600) | The cell that proves the assumption wrong |
-| `cell-conclusion` | `#10b981` (emerald-500) | The final, proven move |
-
-Dark mode lightens each by ~15% to maintain contrast on a dark board.
-
-### Value-set chip — a hint's constrained region (ADR-0016)
+Used while a hint is open, when the cage colours are off
+([ADR-0035](../docs/decisions/ADR-0035-one-meaning-per-hint-colour.md)). Each colour has one
+meaning; do not use one for anything else. What each role is and when it applies is in
+[`cell-states.md`](cell-states.md) §1.
 
 | Token | Light | Dark | Used for |
 |-------|-------|------|----------|
-| `hint-region-fill` | `#f0f3fe` | `#222944` | Background of the value-set chip, a faint tint of the deduction blue |
-| `hint-region-line` | `#cad5f7` | `#414d7e` | Border of the value-set chip |
-
-A Forced move's dominating cage is drawn as a **value-set chip** — a single horizontal row of digits on the `hint-region` pill, digits inked in `cell-deduction`. Deliberately unlike the 3-column candidate-note grid (§2), so "this empty region holds these values" never reads as a player's pencil marks. The region's cells are ringed in `cell-deduction`.
+| `hint-cell` | `#ffffff` | `#1a1f24` | A cell with no part in the step |
+| `hint-inner-line` | `#e4e4e4` | `#2c3339` | Inner grid lines |
+| `hint-cage-line` | `border-cage` | `#8a949c` | Cage lines |
+| `hint-idle-ink` | `#b4b4b4` | `#7d868d` | A filled cell with no part in the step |
+| `hint-blocker-ink` | `#171717` | `#fafafa` | A filled cell that rules a number out, and the goal's `?` |
+| `hint-now` / `hint-now-ink` | `#171717` / `#ffffff` | `#fafafa` / `#0a0a0a` | The cell this step is about, and its number in the card's row |
+| `hint-now-pretend-ink` | `#ffc46b` | `#a34a00` | A pretend number on the current cell |
+| `hint-cut` | `#ff8a65` | `#e0431b` | The slash on the current cell |
+| `hint-evidence` / `hint-evidence-ink` | `#cffafe` / `#0e7490` | `#155057` / `#a5f3fc` | Where the number can go; the ink also outlines an earlier result in use |
+| `hint-on-evidence-ink` | `#ffffff` | `#083038` | Text on a fill of `hint-evidence-ink` |
+| `hint-rest` / `hint-rest-ink` | `#ecfeff` / `#6f8084` | `#0e2a30` / `#7f9ba0` | The rest of the cage being searched |
+| `hint-past` / `hint-past-ink` | `#f0f0f0` / `#6b6b6b` | `#2e2e2e` / `#b0b0b0` | An earlier result this step does not use |
+| `hint-past-chip` / `hint-past-chip-ink` | `#d2d2d2` / `#404040` | `#4a4a4a` / `#f0f0f0` | Its step number |
+| `hint-pretend` / `hint-pretend-ink` | `#fff7e6` / `#a34a00` | `#33240c` / `#fbbf24` | A number a test only pretends |
 
 ## 5. Color — status
 

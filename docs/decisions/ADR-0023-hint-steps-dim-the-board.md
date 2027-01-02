@@ -2,6 +2,7 @@
 
 **Date:** 2026-12-02
 **Status:** Accepted, extends [ADR-0015](ADR-0015-notes-as-hint-visual-language.md) and [ADR-0016](ADR-0016-value-set-chip-for-constrained-regions.md)
+**Amended:** 2027-01-02, [ADR-0035](ADR-0035-one-meaning-per-hint-colour.md) replaces how a hint is drawn
 
 ## Context
 

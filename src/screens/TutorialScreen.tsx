@@ -8,7 +8,6 @@ import {
   TonalCard,
 } from '../components/MaterialSurfaces';
 import type { GameState } from '../engine/types';
-import type { Hint } from '../engine/hints';
 import type { Tutorial } from '../data/tutorials';
 
 function cellRef(row: number, col: number) {
@@ -98,11 +97,6 @@ export function TutorialScreen({
     [puzzle, clues, isClue, emptyNotes, noErrors],
   );
 
-  // Highlight the active step's cell via the Board's hint channel.
-  const hint: Hint | null = step
-    ? { row: step.row, col: step.col, value: 0, reason: '', type: 'reveal' }
-    : null;
-
   function handleNumber(n: number) {
     if (!step) return;
     if (n !== step.value) {
@@ -141,14 +135,7 @@ export function TutorialScreen({
               <Board
                 gameState={previewState}
                 selectedCell={[steps[0].row, steps[0].col]}
-                hint={{
-                  row: steps[0].row,
-                  col: steps[0].col,
-                  value: 0,
-                  reason: '',
-                  type: 'reveal',
-                }}
-                cellOverlays={null}
+                markedCell={[steps[0].row, steps[0].col]}
                 onCellClick={() => {}}
                 showCoordinates
               />
@@ -218,8 +205,7 @@ export function TutorialScreen({
           <Board
             gameState={gameState}
             selectedCell={step ? [step.row, step.col] : null}
-            hint={hint}
-            cellOverlays={null}
+            markedCell={step ? [step.row, step.col] : null}
             onCellClick={() => {}}
             showCoordinates
           />

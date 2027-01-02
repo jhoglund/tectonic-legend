@@ -1,9 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { BOARD_GUTTER, Board } from '../components/Board';
-import type { CellOverlay } from '../components/Board';
 import { Keypad } from '../components/Keypad';
 import { HintCard } from '../components/HintCard';
-import type { HintCardStep } from '../components/HintCard';
 import { HintMenu } from '../components/HintMenu';
 import { PauseSheet } from '../components/PauseSheet';
 import { AbandonAlert } from '../components/AbandonAlert';
@@ -21,43 +19,8 @@ import {
   removeUnresolvedPuzzle,
   upsertUnresolvedPuzzle,
 } from '../lib/unresolvedPuzzles';
-import { posKey } from '../engine/types';
+import { hintBoardView, hintCardSteps } from '../engine/hintView';
 import type { Difficulty, GridSize } from '../engine/types';
-import type { HintChainEntry, HintNotes, HintStepCell } from '../engine/hints';
-import type { CellHighlight } from '../components/Cell';
-
-/** How a step's cell roles paint on the board (ADR-0023). The ring
- *  colours are the chain's own semantic tokens, so both walkthroughs
- *  read the same way: green for the cell in question, blue for the
- *  cells that force it, amber for the filled cells in the way. */
-const STEP_HIGHLIGHT: Record<HintStepCell['role'], CellHighlight> = {
-  target: 'conclusion',
-  support: 'deduction',
-  blocker: 'assumption',
-  conflict: 'contradiction',
-};
-
-/** Hint-chain role → its reserved colour token, for the card's cell references. */
-const CHAIN_ACCENT: Record<HintChainEntry['role'], string> = {
-  target: 'var(--cell-assumption)',
-  assumption: 'var(--cell-assumption)',
-  deduction: 'var(--cell-deduction)',
-  contradiction: 'var(--cell-contradiction)',
-  conclusion: 'var(--cell-conclusion)',
-  info: 'var(--cell-conclusion)',
-};
-
-const TECHNIQUE_LABEL: Record<string, string> = {
-  naked_single: 'Naked single',
-  hidden_single: 'Hidden single',
-  domination: 'Forced move',
-  pair_elimination: 'Pair elimination',
-  contradiction: 'Contradiction chain',
-  reveal: 'Revealed cell',
-  candidates: 'Candidates',
-  check: 'Error check',
-  why_not: 'Why not?',
-};
 
 const DIFFICULTY_LABEL: Record<Difficulty, string> = {
   easy: 'Easy',
@@ -149,44 +112,19 @@ export function SolvingScreen({
     hintGate,
   );
 
-  const [chainStepIndex, setChainStepIndex] = useState(0);
+  const [hintStep, setHintStep] = useState(0);
   const [linkCopied, setLinkCopied] = useState(false);
-  const chain = hint?.chain ?? null;
-  const chainLength = chain?.length ?? 0;
-  // A pair-elimination hint walks through candidate-note steps
-  // (ADR-0015); one step index drives it and the contradiction chain.
-  const noteSteps = hint?.notes?.kind === 'steps' ? hint.notes : null;
-  const stepCount = chainLength || noteSteps?.steps.length || 0;
-
   // Reset the stepper when a new hint arrives (adjust-during-render).
   const [hintForStepper, setHintForStepper] = useState(hint);
   // A closed hint is kept, with its step, so the card still has its words
   // while it folds away.
   if (hint && hint !== hintForStepper) {
     setHintForStepper(hint);
-    setChainStepIndex(0);
+    setHintStep(0);
   }
   const cardHint = hint ?? hintForStepper;
 
-  const clampStep = useCallback(
-    (i: number) => Math.max(0, Math.min(i, stepCount - 1)),
-    [stepCount],
-  );
-  const handleChainStep = useCallback(
-    (delta: number) => setChainStepIndex((p) => clampStep(p + delta)),
-    [clampStep],
-  );
-
-  const cardSteps = useMemo((): HintCardStep[] => {
-    if (!cardHint) return [];
-    if (cardHint.chain && cardHint.chain.length > 0) {
-      return cardHint.chain.map((e) => ({ text: e.text, accent: CHAIN_ACCENT[e.role] }));
-    }
-    if (cardHint.notes?.kind === 'steps') {
-      return cardHint.notes.steps.map((s) => ({ text: s.reason }));
-    }
-    return [{ text: cardHint.reason }];
-  }, [cardHint]);
+  const cardSteps = useMemo(() => (cardHint ? hintCardSteps(cardHint) : []), [cardHint]);
 
   // On a phone too short for the whole screen, opening a card brings its
   // controls clear of the tab bar, once it has grown to its full height.
@@ -200,98 +138,15 @@ export function SolvingScreen({
     });
   };
 
-  const cellOverlays = useMemo((): Map<string, CellOverlay> | null => {
-    // A stepped elimination dims the board down to the cells the
-    // argument has reached (ADR-0023). Only the step being read wears
-    // its role fills; the cells of the steps before it keep their notes
-    // and go back to their cage, so the player can see what the
-    // walkthrough has settled so far instead of re-deriving it from a
-    // board that forgets each step as it leaves it
-    // (amended 2026-12-10).
-    if (noteSteps) {
-      const upto = Math.min(chainStepIndex, noteSteps.steps.length - 1);
-      if (upto < 0) return null;
-      const overlays = new Map<string, CellOverlay>();
-      for (let i = 0; i <= upto; i++) {
-        const current = i === upto;
-        for (const {
-          row,
-          col,
-          role,
-          ghost,
-          candidates,
-          crossedCandidates,
-        } of noteSteps.steps[i].cells) {
-          const key = posKey(row, col);
-          const prev = overlays.get(key);
-          // A cell can carry notes in more than one step. It keeps every
-          // candidate it has been shown with, and strikes the ones that
-          // have gone since, whether a step struck them in so many words
-          // or a later step simply no longer lists them.
-          const present = new Set([
-            ...(prev?.candidates ?? []),
-            ...(candidates ?? []),
-          ]);
-          const crossed = new Set([
-            ...(prev?.crossedCandidates ?? []),
-            ...(crossedCandidates ?? []),
-          ]);
-          if (candidates) {
-            for (const v of present) if (!candidates.includes(v)) crossed.add(v);
-          }
-          overlays.set(key, {
-            highlight: current ? STEP_HIGHLIGHT[role] : null,
-            ghostValue: ghost ?? prev?.ghostValue ?? 0,
-            candidates: present.size > 0 ? [...present].sort((a, b) => a - b) : null,
-            crossedCandidates: crossed.size > 0 ? [...crossed].sort((a, b) => a - b) : null,
-          });
-        }
-      }
-      return overlays.size > 0 ? overlays : null;
-    }
-    if (!chain || chainLength === 0) return null;
-    const overlays = new Map<string, CellOverlay>();
-    for (let i = 0; i <= chainStepIndex; i++) {
-      const entry = chain[i];
-      const key = posKey(entry.row, entry.col);
-      const highlight =
-        i === chainStepIndex
-          ? entry.role === 'info'
-            ? 'conclusion'
-            : entry.role === 'target'
-              ? 'assumption'
-              : entry.role
-          : null;
-      const prev = overlays.get(key);
-      overlays.set(key, {
-        highlight: highlight ?? prev?.highlight ?? null,
-        ghostValue:
-          entry.value > 0 && entry.role !== 'target'
-            ? entry.value
-            : (prev?.ghostValue ?? 0),
-      });
-    }
-    return overlays;
-  }, [chain, chainStepIndex, chainLength, noteSteps]);
-
-  // The candidate-note frame for the hint's target cell (ADR-0015).
-  // A stepped pair-elimination hint accumulates crossings up to the
-  // current step; the answer turns green on the last step.
-  const hintNotes = useMemo((): HintNotes | null => {
-    const n = hint?.notes;
-    if (!n) return null;
-    if (n.kind !== 'steps') return n;
-    const crossed: number[] = [];
-    for (let i = 0; i <= chainStepIndex && i < n.steps.length; i++) {
-      crossed.push(...n.steps[i].crossed);
-    }
-    return {
-      kind: 'grid',
-      cageSize: n.cageSize,
-      crossed,
-      survivor: chainStepIndex >= n.steps.length - 1 ? n.survivor : undefined,
-    };
-  }, [hint, chainStepIndex]);
+  // What the step being read says about every cell. The engine decides it
+  // and the board only draws it (ADR-0035).
+  const hintView = useMemo(
+    () =>
+      hint && gameState
+        ? hintBoardView(hint, hintStep, gameState.grid, gameState.puzzle.layout)
+        : null,
+    [hint, hintStep, gameState],
+  );
 
   const maxNumber = gameState
     ? Math.max(...gameState.puzzle.layout.groups.map((g) => g.cells.length))
@@ -522,24 +377,21 @@ export function SolvingScreen({
     <Board
       gameState={gameState}
       selectedCell={selectedCell}
-      hint={hint}
-      cellOverlays={cellOverlays}
+      hintView={hintView}
       onCellClick={handleCellClick}
       showErrors={showErrors}
       showCoordinates={hint !== null}
       rowNumberSide={sideKeys && hand === 'left' ? 'right' : 'left'}
       fillWidth={sideKeys || longBoard}
-      hintNotes={hintNotes}
       interactive
     />
   );
 
   const hintCard = cardHint && (
     <HintCard
-      badge={TECHNIQUE_LABEL[cardHint.type] ?? 'Hint'}
       steps={cardSteps}
-      stepIndex={Math.min(chainStepIndex, cardSteps.length - 1)}
-      onStep={handleChainStep}
+      stepIndex={Math.min(hintStep, cardSteps.length - 1)}
+      onStep={setHintStep}
       onCellRef={handleCellClick}
       onClose={sideKeys && longBoard ? clearHint : undefined}
     />
@@ -678,7 +530,7 @@ export function SolvingScreen({
                 border: '1px solid var(--border)',
                 background: 'var(--surface-elevated)',
                 color: linkCopied
-                  ? 'var(--cell-conclusion)'
+                  ? 'var(--success)'
                   : 'var(--text-tertiary)',
               }}
             >

@@ -109,8 +109,8 @@ describe('findHint — cage domination', () => {
       col: 1,
       value: 5,
       type: 'domination',
-      // ADR-0015: the hint carries its candidate-note reasoning.
-      notes: { kind: 'grid', survivor: 5, crossed: [1, 2, 3, 4] },
+      // One step, which settles the cell from the cage beside it.
+      notes: { survivor: 5, steps: [{ settles: 5, cageSet: [1, 2, 3, 4] }] },
     });
   });
 
@@ -140,9 +140,9 @@ describe('findHint — cage domination', () => {
     expect(findHint(empty(3, 3), layout)!.type).toBe('domination');
   });
 
-  it('carries the dominating cage as a value-set region (ADR-0016)', () => {
+  it('carries the dominating cage and its numbers (ADR-0016)', () => {
     // g0 is the 4-cell L; the cell at (1,1) sees all of it, so g0 is
-    // the dominating cage — emitted as the hint's region, set 1–4.
+    // the dominating cage, holding 1 to 4.
     const layout = makeLayout([
       [0, 1, 1],
       [0, 1, 1],
@@ -150,10 +150,11 @@ describe('findHint — cage domination', () => {
     ]);
     const hint = findHint(empty(3, 3), layout)!;
     expect(hint.type).toBe('domination');
-    expect(hint.regions).toHaveLength(1);
-    expect(hint.regions![0].set).toEqual([1, 2, 3, 4]);
-    expect(hint.regions![0].cells).toHaveLength(4);
-    expect(hint.regions![0].cells).toEqual(
+    const [step] = hint.notes!.steps;
+    expect(step.cageSet).toEqual([1, 2, 3, 4]);
+    const cage = step.cells.filter((c) => c.role === 'support');
+    expect(cage.map(({ row, col }) => ({ row, col }))).toHaveLength(4);
+    expect(cage.map(({ row, col }) => ({ row, col }))).toEqual(
       expect.arrayContaining([
         { row: 0, col: 0 },
         { row: 1, col: 0 },
@@ -218,13 +219,8 @@ describe('findHint — never suggests a wrong value', () => {
           if (!hint || hint.value === 0) break; // can't auto-place further
           expect(grid[hint.row][hint.col]).toBe(0);
           expect(hint.value).toBe(solution[hint.row][hint.col]);
-          // ADR-0015 notes script: a pair-elimination hint carries a
-          // stepped walkthrough; the single-cell deductions a grid.
-          if (hint.type === 'pair_elimination') {
-            expect(hint.notes?.kind).toMatch(/steps|answer/);
-          } else if (hint.type === 'naked_single' || hint.type === 'domination') {
-            expect(hint.notes?.kind).toBe('grid');
-          }
+          // Every hint ends on the step that settles its cell.
+          expect(hint.notes!.steps.at(-1)!.settles).toBe(hint.value);
           grid[hint.row][hint.col] = hint.value;
           placed++;
         }
@@ -259,7 +255,7 @@ describe('connected groups (cross-cage, solving-techniques §6a)', () => {
   // cell seeing them loses them. Its hint text is distinctive, which is
   // what lets us assert the technique actually fires rather than just
   // that the board solved.
-  const CROSS_CAGE = 'so they must be ';
+  const CROSS_CAGE = 'so they are ';
 
   it('fires on real Expert boards and never leaves one unsolved', () => {
     let boardsWhereItFired = 0;
@@ -298,9 +294,8 @@ describe('connected groups (cross-cage, solving-techniques §6a)', () => {
         const hint = findHint(grid, puzzle.layout);
         if (!hint || hint.value === 0) break;
         if (hint.reason.includes(CROSS_CAGE)) {
-          // A cell that sees the whole group needs no homes named: no
-          // value of the group is left for it.
-          expect(hint.reason).toMatch(/The \d+ can only be in |, so it cannot be /);
+          // "Touches both" and "touches all three" name the group just
+          // listed; anything less names the homes.
           expect(hint.reason).toMatch(/touches |shares a cage with /);
           checked++;
         }
@@ -312,8 +307,8 @@ describe('connected groups (cross-cage, solving-techniques §6a)', () => {
   });
 
   it('gives every walkthrough step the cells it argues about', () => {
-    // The board dims to these cells, so a step without them would dim
-    // the whole board (ADR-0023).
+    // The board greys out everything else, so a step without them would
+    // grey out the whole board (ADR-0023).
     let checked = 0;
     let prerequisites = 0;
     for (let seed = 1001; seed <= 1006; seed++) {
@@ -391,11 +386,11 @@ describe('connected groups (cross-cage, solving-techniques §6a)', () => {
     const reasons = steps.map((s) => s.reason);
 
     const concludes = reasons.findIndex((r) =>
-      r.includes('4 can only go in F1 and G3'),
+      r.includes('4 only fits in F1 or G3'),
     );
     expect(concludes).toBe(reasons.length - 1);
-    const losesE1 = reasons.findIndex((r) => r.includes('E1 cannot be 4'));
-    const losesF3 = reasons.findIndex((r) => r.includes('F3 cannot be 4'));
+    const losesE1 = reasons.findIndex((r) => r.includes('E1 is not 4'));
+    const losesF3 = reasons.findIndex((r) => r.includes('F3 is not 4'));
     expect(losesE1).toBeGreaterThanOrEqual(0);
     expect(losesF3).toBeGreaterThanOrEqual(0);
     expect(losesE1).toBeLessThan(concludes);
@@ -419,9 +414,9 @@ describe('connected groups (cross-cage, solving-techniques §6a)', () => {
     expect(steps).toHaveLength(1);
     expect(steps[0].crossed).toEqual([1, 2, 4]);
     expect(steps[0].reason).toBe(
-      'A1, A2 and B2 all touch each other, so they must be 1, 2 and 4 in some order. ' +
-        'A3 shares a cage with A1 and A2 and touches B2, so it cannot be 1, 2 or 4. ' +
-        'That leaves A3 with only 3.',
+      'A1, A2 and B2 all touch each other, so they are 1, 2 and 4 in some order. ' +
+        'A3 shares a cage with A1 and A2 and touches B2. ' +
+        'So A3 is not 1, 2 or 4. That leaves 3.',
     );
   });
 
@@ -439,11 +434,11 @@ describe('connected groups (cross-cage, solving-techniques §6a)', () => {
     expect([hint.row, hint.col, hint.value]).toEqual([0, 5, 1]);
     const steps = hint.notes?.kind === 'steps' ? hint.notes.steps : [];
     expect(steps.map((s) => s.reason)).toEqual([
-      'In one cage, 1 can only go in D2 and E2, and each of those touches D1. So D1 cannot be 1.',
-      'In one cage, 1 can only go in D2 and E2, and each of those touches E1. So E1 cannot be 1.',
-      'C2 and D2 touch each other, so they must be 1 and 2 in some order. ' +
-        'The 1 can only be in C2 or D2, and C1 touches both. So C1 cannot be 1.',
-      'C1, D1 and E1 cannot be 1. That makes F1 the only home for 1 in its cage.',
+      'In this cage, 1 only fits in D2 or E2. D1 touches both, so D1 is not 1.',
+      'In this cage, 1 only fits in D2 or E2. E1 touches both, so E1 is not 1.',
+      'C2 and D2 touch each other, so they are 1 and 2 in some order. ' +
+        'C1 touches both, so C1 is not 1.',
+      'This cage needs a 1. C1, D1 and E1 cannot be 1. Only F1 is left, so F1 is 1.',
     ]);
   });
 
@@ -456,7 +451,7 @@ describe('connected groups (cross-cage, solving-techniques §6a)', () => {
       for (let step = 0; step < 300; step++) {
         const hint = findHint(grid, puzzle.layout);
         if (!hint || hint.value === 0) break;
-        if (hint.type === 'pair_elimination' && hint.reason.includes('the only home for')) {
+        if (hint.type === 'pair_elimination' && hint.reason.startsWith('This cage needs a')) {
           const steps = hint.notes?.kind === 'steps' ? hint.notes.steps : [];
           const cage = groups[cellGroup[hint.row][hint.col]].cells;
           for (const { row, col } of cage) {
@@ -492,11 +487,11 @@ describe('connected groups (cross-cage, solving-techniques §6a)', () => {
         if (!hint || hint.value === 0) break;
         for (const { reason } of hint.notes?.kind === 'steps' ? hint.notes.steps : []) {
           if (!reason.includes(CROSS_CAGE)) continue;
-          const group = labels(reason.split(', so they must be ')[0]);
-          const homes = reason.match(/can only be in ([^.]*?), and [A-Z]\d+ (?:touches|shares)/);
+          const group = labels(reason.split(', so they are ')[0]);
+          const homes = reason.match(/The \d+ is in ([^.]*)\./);
           const all = homes ? labels(homes[1]) : group;
           const link = reason.slice(reason.indexOf('in some order. ')).match(
-            /([A-Z]\d+) (?:shares a cage with (.*?))?(?: and )?(?:touches (.*?))?(?:, so it|\.)/g,
+            /([A-Z]\d+) (?:shares a cage with (.*?))?(?: and )?(?:touches (.*?))?(?:, so [A-Z]|\.)/g,
           )!.find((m) => /touches|shares/.test(m))!;
           const target = labels(link)[0]!;
           const [r, c] = at(target);
@@ -537,8 +532,8 @@ describe('connected groups (cross-cage, solving-techniques §6a)', () => {
     const hint = findHint(state!.grid, state!.puzzle.layout)!;
     const steps = hint.notes?.kind === 'steps' ? hint.notes.steps : [];
     expect(steps.map((s) => s.reason)).toContain(
-      'D2 and D4 share a cage and C3 touches both, so they must be 1, 3 and 4 in some order. ' +
-        'The 4 can only be in D2 or D4, and D5 shares a cage with both. So D5 cannot be 4.',
+      'D2 and D4 share a cage and C3 touches both, so they are 1, 3 and 4 in some order. ' +
+        'The 4 is in D2 or D4. D5 shares a cage with both, so D5 is not 4.',
     );
   });
 

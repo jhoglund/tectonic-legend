@@ -1,7 +1,7 @@
 # ADR-0015: Candidate notes as the hint visual language
 
 **Date:** 2026-05-19
-**Status:** Accepted
+**Status:** Superseded by [ADR-0035](ADR-0035-one-meaning-per-hint-colour.md)
 **Source:** [specs/solving-techniques.md](../../specs/solving-techniques.md) — the technique catalogue the hints draw on. Prototyped in `prototypes/2026-05-19-hint-types/`.
 
 ## Context

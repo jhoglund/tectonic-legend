@@ -1,7 +1,7 @@
 # ADR-0029: A role fill has to clear the cage palette by more than the cages clear each other
 
 **Date:** 2026-12-10
-**Status:** Accepted
+**Status:** Superseded by [ADR-0035](ADR-0035-one-meaning-per-hint-colour.md)
 **Source:** [`specs/design-tokens.md`](../../specs/design-tokens.md) §3, §4,
 [`specs/cell-states.md`](../../specs/cell-states.md) §1
 

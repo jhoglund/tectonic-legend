@@ -246,8 +246,6 @@ function ResumeThumbnail({ gameState }: { gameState: GameState }) {
       <Board
         gameState={gameState}
         selectedCell={null}
-        hint={null}
-        cellOverlays={null}
         onCellClick={() => {}}
         compact
       />
@@ -435,8 +433,6 @@ export function HomeLanding({
               <Board
                 gameState={previewState}
                 selectedCell={null}
-                hint={null}
-                cellOverlays={null}
                 onCellClick={() => {}}
               />
             </div>

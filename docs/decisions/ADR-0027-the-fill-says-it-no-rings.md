@@ -4,6 +4,7 @@
 **Status:** Accepted, supersedes [ADR-0026](ADR-0026-ring-is-an-outline-measured-from-the-line.md)
 and the geometry in [ADR-0025](ADR-0025-one-ring-geometry.md)
 **Source:** [`specs/cell-states.md`](../../specs/cell-states.md)
+**Amended:** 2027-01-02, [ADR-0035](ADR-0035-one-meaning-per-hint-colour.md) replaces how a hint is drawn
 
 ## Context
 

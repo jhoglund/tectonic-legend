@@ -145,10 +145,9 @@ disconnected set.
 A player reading "C2, C3 and D3 hold 1, 2 and 3, so D4 is not 1" will look for a line
 between D4 and C2 and find none, because there is none: the strike works through *where
 the 1 can still live*. So the hint must name those cells and say how the target sees them
-("the 1 can only be in C3 or D3, and D4 touches both"). "Touches" is only for cells next to
+("the 1 is in C3 or D3. D4 touches both"). "Touches" is only for cells next to
 it; for the rest the hint says "shares a cage with". Shipped 2026-12-02 with
-[ADR-0023](../docs/decisions/ADR-0023-hint-steps-dim-the-board.md), which also dims the
-board to the cells each step names.
+[ADR-0023](../docs/decisions/ADR-0023-hint-steps-dim-the-board.md).
 
 The group's own cells get the same care: the hint says they touch each other, share a cage,
 or "D2 and D4 share a cage and C3 touches both". It never says "see each other", which hid
@@ -238,9 +237,16 @@ Mapping (accepted, as built):
 
 This keeps the profile schema and the five chips stable. `findDeductiveHint` runs a candidate-elimination loop (§6–§7) and surfaces a hint the instant a strike pins a cell or a value; multi-step deductive chains that never pin anything are still left to the contradiction fallback. `pair-elimination` moves are not yet self-credited by `classifyMove` — a noted follow-up.
 
-**The walkthrough is the whole argument** (ADR-0028). It replays every strike the placement rests on, not just the strikes that landed on the cell it solves. A strike on another cell crosses its value in that cell's own note grid and leaves the target's grid alone; a strike on the target cell crosses there, as before. The chain is found by walking `Elimination.reads` backwards from the strikes on the target, so it carries what the sentences quote and nothing else. Measured on three expert boards: 2 to 4 steps typically, 7 at worst.
+**The walkthrough is the whole argument** (ADR-0028). It replays every strike the placement rests on, not just the strikes that landed on the cell it solves. Each strike is drawn on the cell it lands on. The chain is found by walking `Elimination.reads` backwards from the strikes on the target, so it carries what the sentences quote and nothing else. Measured on three expert boards: 2 to 4 steps typically, 7 at worst.
 
 **One group, one step.** When a cell sees every member of a group, and that group uses up all its candidates but one on the board as it stands, the hint says so in one step and strikes them together (`oneGroupPlacement`). If filled cells have already taken some values, the usual opening step comes first.
+
+**How a step is written** (ADR-0035). Every hint is a list of steps, one long or more, and
+each step has two parts: `lead`, the facts on the board, and `so`, what follows from them,
+shown in bold. Use the same few sentence shapes every time: "In this cage, 3 only fits in E1
+or E2. **D2 touches both, so D2 is not 3.**" A step also lists the cells it reads and the
+earlier steps it rests on (`uses`), which is what the board draws. The trial fallback and
+"Why not?" are steps of the same kind, with their numbers marked `pretend`.
 
 ---
 

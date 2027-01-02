@@ -3,8 +3,7 @@
  * clickable tokens. Tapping one marks that cell on the board, so a
  * player can follow a hint without hunting for the coordinate.
  *
- * Used by the simple hint card and the contradiction stepper. The
- * accent colour lets the stepper match a token to its cell highlight.
+ * Used by the hint card and the tutorials.
  */
 
 /** Column letter + 1-based row, e.g. "C3" or "D12" — matched as a whole
@@ -21,6 +20,9 @@ interface HintTextProps {
   text: string;
   /** Colour for the cell-reference tokens. */
   accent?: string;
+  /** References take the font and weight of the sentence, so its one
+   *  strong part stays the conclusion (ADR-0035). */
+  quiet?: boolean;
   /** Bold standalone values, used by tutorial copy. */
   emphasizeValues?: boolean;
   /** Called with the 0-based row/col when a reference is tapped. */
@@ -30,6 +32,7 @@ interface HintTextProps {
 export function HintText({
   text,
   accent = 'var(--brand-600)',
+  quiet = false,
   emphasizeValues = false,
   onCellRef,
 }: HintTextProps) {
@@ -80,10 +83,11 @@ export function HintText({
                 border: 'none',
                 background: 'none',
                 font: 'inherit',
-                fontWeight: 700,
-                fontFamily: 'var(--font-mono)',
-                color: accent,
+                color: quiet ? 'inherit' : accent,
                 textDecoration: 'underline',
+                ...(quiet
+                  ? { textUnderlineOffset: 3, textDecorationThickness: 1 }
+                  : { fontWeight: 700, fontFamily: 'var(--font-mono)' }),
               }}
             >
               {part}
