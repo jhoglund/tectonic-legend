@@ -2106,7 +2106,15 @@ export function explainWhyNot(
       lead,
       `So ${name} would be ${s.value}.`,
       [
-        { row: s.row, col: s.col, role: 'target' },
+        {
+          row: s.row,
+          col: s.col,
+          role: 'target',
+          // The sentence counts what the cell can be, so the board does too.
+          candidates: s.technique === 'naked_single'
+            ? [...candidates[s.row][s.col]].sort((a, b) => a - b)
+            : undefined,
+        },
         ...ghosts,
         ...stepCells(s, [], blockersOf(s.value, others, grid, layout), undefined, others).slice(1),
       ],

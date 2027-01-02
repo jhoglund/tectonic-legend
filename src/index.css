@@ -53,6 +53,7 @@
   --hint-now: #171717;
   --hint-now-ink: #ffffff;
   --hint-now-pretend-ink: #ffc46b;
+  --hint-now-out-ink: #b8b8b8;          /* a number out on the current cell */
   --hint-cut: #ff8a65;                  /* the slash on the current cell */
   --hint-evidence: #cffafe;
   --hint-evidence-ink: #0e7490;
@@ -230,6 +231,7 @@
     --hint-now: #fafafa;
     --hint-now-ink: #0a0a0a;
     --hint-now-pretend-ink: #a34a00;
+    --hint-now-out-ink: #5c5c5c;
     --hint-cut: #e0431b;
     --hint-evidence: #155057;
     --hint-evidence-ink: #a5f3fc;
@@ -687,8 +689,9 @@
 }
 .solve-side.is-long .solve-side-card { flex-basis: 5.5rem; }
 /* A row of steps and three lines of text, in as little height as they
-   take. A phone over 880px tall has that over the board. On a shorter one the card rises into the nav
-   bar, which hides until the card closes rather than show half cut off. */
+   take. A phone over 880px tall has that over the board. On a shorter one
+   the card rises into the nav bar, which hides until the card closes rather
+   than show half cut off. */
 .solve-side.is-long .hint-card {
   inset: auto 0 0;
   height: max(100%, 8.125rem);
@@ -719,6 +722,13 @@
   .solve-side.is-long .hint-card { height: max(100%, 9.25rem); }
   .solve-side.is-tall .solve-keys-side { gap: var(--space-1); }
   .solve-side.is-tall:not(.is-long) .solve-side-card { flex-basis: 6.5rem; }
+  /* A walkthrough needs more than that, so it rises into the nav bar, as it
+     does over a 6×12 board. */
+  .solve-side.is-tall .hint-card:has(.has-rail) {
+    inset: auto 0 0;
+    height: max(100%, 9.25rem);
+  }
+  .solve-screen:has(.is-tall .has-rail) > .solve-nav-bar { visibility: hidden; }
 }
 @keyframes side-card-enter {
   from {

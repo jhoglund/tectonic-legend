@@ -48,13 +48,20 @@ one of the roles below, and no colour means two things. `hintBoardView` in
 | `past` | an earlier result this step does not rest on | grey fill, its number crossed |
 | `pretend` | a number a test has put there for now | amber, dashed; solid when this step rests on it |
 | `tested` | the cell whose number the test ruled out | amber dashed, its number crossed |
-| `goal` | the cell the hint is for, not settled yet | `?` |
+| `goal` | the cell the hint is for, not settled yet | its count so far, or `?` before any |
 | `idle` | no part of this step | no fill; a filled cell's number goes grey |
 
 - **A number that cannot go in a cell is drawn large and crossed out.** Never as a pencil
   note, and never with a "not equal" sign: Jonas found the sign harder to read.
+- **A cell the argument counts down shows the whole count**: what it can still be, large, over
+  the numbers that are out, small and crossed. That is the cell being solved, from the first
+  step that says something about it to the last; a cell of a group ("they are 1, 3 and 4 in
+  some order"); and, in "Why not?", a cell that "can only be 1 or 2". On the current cell the
+  slash is `--hint-cut` for a number this step rules out. Any other cell shows only the number
+  the step is about, since the rest of its numbers play no part.
 - **A walkthrough numbers its steps.** A cell settled by a step wears that step's number in
-  its corner, two at most, and the card shows the same numbers in a row with the same
+  its corner, two at most (not the current cell when it shows its count, which needs the
+  room), and the card shows the same numbers in a row with the same
   colours. A one-step hint shows no numbers.
 - **A whole cage's numbers are drawn once**, in a blue bar across the longest run of its
   open cells (a Forced move). In every cell apart they would read as that cell's options.
@@ -164,7 +171,7 @@ notes; board-corner cell.
 **Player:** selected empty; selected with a value; selected on a cage boundary; error.
 
 **Hint:** each role in section 1, in light and dark; `now` with a number, a crossed number,
-and two to four numbers; a cell with two step numbers; the blue bar across and down; the
+two to four numbers, and a count with one to four numbers out; a cell with two step numbers; the blue bar across and down; the
 gold dot on a cell the step has named.
 
 **Adjacency:** `evidence` beside `rest`; `used` beside `now`; a filled cell beside a plain

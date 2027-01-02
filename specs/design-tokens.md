@@ -146,6 +146,7 @@ meaning; do not use one for anything else. What each role is and when it applies
 | `hint-blocker-ink` | `#171717` | `#fafafa` | A filled cell that rules a number out, and the goal's `?` |
 | `hint-now` / `hint-now-ink` | `#171717` / `#ffffff` | `#fafafa` / `#0a0a0a` | The cell this step is about, and its number in the card's row |
 | `hint-now-pretend-ink` | `#ffc46b` | `#a34a00` | A pretend number on the current cell |
+| `hint-now-out-ink` | `#b8b8b8` | `#5c5c5c` | A number already out on the current cell |
 | `hint-cut` | `#ff8a65` | `#e0431b` | The slash on the current cell |
 | `hint-evidence` / `hint-evidence-ink` | `#cffafe` / `#0e7490` | `#155057` / `#a5f3fc` | Where the number can go; the ink also outlines an earlier result in use |
 | `hint-on-evidence-ink` | `#ffffff` | `#083038` | Text on a fill of `hint-evidence-ink` |

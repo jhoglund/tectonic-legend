@@ -50,3 +50,15 @@ it after seeing it on seven more hint types and in dark mode.
 - The role tokens, the region tokens and the dimming tokens are gone.
 - Outlines are back, but inside one cell, so the ring defects in `cell-states.md` §6 do not
   apply.
+
+## Amendment, 2027-01-02: show what is already out
+
+Jonas, on the last step of the same hint: "I kind of miss seeing already excluded numbers from
+a cell as we walk through. Here I can't see that 2 is the only option left."
+
+Step 1 had said B8 was 1 or 2, and nothing on the board kept it. The cell being solved now
+carries its count through every step: what is left, large, over what is out, small and
+crossed. He chose that over a row in the card, the number keys, and a layout with all five
+numbers the same size. He asked whether other cells need it too. They do where a step counts
+their options (a group, or a "Why not?" cell that "can only be 1 or 2"), and not where it is
+about one number. The small numbers are about 9px in the Standard layout on a 6x12 board.

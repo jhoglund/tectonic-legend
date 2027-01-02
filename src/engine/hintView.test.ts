@@ -128,9 +128,45 @@ describe('hintBoardView', () => {
     expect(cell('G3')).toMatchObject({ role: 'evidence', numbers: [4] });
     expect(cell('E1')).toMatchObject({ role: 'used', numbers: [4], struck: true });
     expect(cell('F3')).toMatchObject({ role: 'used', numbers: [4], struck: true });
-    // Before that the cell to solve only asks.
+    // Before that the cell to solve keeps what is left of it.
     const before = hint.notes!.steps.findIndex((s) => !s.left && s.crossed.length === 0);
-    expect(look(hint, before, grid, layout)('G2')).toMatchObject({ role: 'goal', numbers: [] });
+    expect(look(hint, before, grid, layout)('G2')).toMatchObject({ role: 'goal', numbers: expect.arrayContaining([3]) });
+  });
+
+  it('accounts for every number of a cell it counts down', () => {
+    let goals = 0;
+    let groups = 0;
+    for (const { hint, grid, layout, solution } of given) {
+      const goal = posKey(hint.row, hint.col);
+      let out = 0;
+      hint.notes!.steps.forEach((_, i) => {
+        for (const [key, v] of hintBoardView(hint, i, grid, layout)!.cells) {
+          if (v.cancelled.length === 0) continue;
+          const [r, c] = at(key);
+          const size = layout.groups[layout.cellGroup[r][c]].cells.length;
+          const gone = v.cancelled.map((x) => x.number);
+          expect([...v.numbers, ...gone].sort()).toEqual(
+            Array.from({ length: size }, (_, n) => n + 1),
+          );
+          expect(gone).not.toContain(solution[r][c]);
+          if (key !== goal) {
+            groups++;
+          } else if (v.role === 'now' || v.role === 'goal') {
+            // Once out, a number stays out.
+            expect(gone.length).toBeGreaterThanOrEqual(out);
+            out = gone.length;
+            goals++;
+          }
+        }
+      });
+      const last = hint.notes!.steps.at(-1)!;
+      if (last.homesOf !== last.settles) {
+        const end = hintBoardView(hint, hint.notes!.steps.length - 1, grid, layout)!;
+        expect(end.cells.get(goal)!.numbers).toEqual([hint.value]);
+      }
+    }
+    expect(goals).toBeGreaterThan(0);
+    expect(groups).toBeGreaterThan(0);
   });
 
   it("draws a forced move's cage as one set, not as options per cell", () => {

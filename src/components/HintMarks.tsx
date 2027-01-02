@@ -95,6 +95,107 @@ function chipStyle(view: HintCellView, used: boolean): CSSProperties {
  * step it came from. Sized from the cell, which is a query container.
  */
 export function HintMarks({ view }: { view: HintCellView }) {
+  return view.cancelled.length > 0 ? <CountMarks view={view} /> : <NumberMarks view={view} />;
+}
+
+/** A line through a number, `width` long. */
+function Cut({ width, height, color }: { width: string; height: string; color: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      style={{
+        position: 'absolute',
+        left: '50%',
+        top: '50%',
+        width,
+        height,
+        borderRadius: 2,
+        background: color,
+        transform: 'translate(-50%, -50%) rotate(-45deg)',
+      }}
+    />
+  );
+}
+
+/** What a cell can still be, large, over the numbers that are out. */
+function CountMarks({ view }: { view: HintCellView }) {
+  const { numbers, struck, chips, role, cancelled } = view;
+  const ink = hintInk(view);
+  const out =
+    role === 'now'
+      ? 'var(--hint-now-out-ink)'
+      : role === 'evidence'
+        ? 'var(--hint-evidence-ink)'
+        : 'var(--hint-past-ink)';
+  const ring = outline(view);
+  const room = chips.length > 0;
+  const size = [56, 42, 33, 27][Math.min(numbers.length, 4) - 1] - (room ? 6 : 0);
+  return (
+    <>
+      {ring && (
+        <span
+          aria-hidden="true"
+          style={{ position: 'absolute', inset: 'var(--border-cage-width)', ...ring }}
+        />
+      )}
+      <span
+        style={{
+          position: 'absolute',
+          inset: 'var(--border-cage-width)',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: '5cqw',
+          lineHeight: 1,
+          fontWeight: 700,
+        }}
+      >
+        <span
+          style={{
+            display: 'flex',
+            // Two numbers stand well apart, so 1 and 4 never read as 14.
+            gap: numbers.length === 2 ? (room ? '11cqw' : '16cqw') : room ? '5cqw' : '8cqw',
+            paddingLeft: room ? 'max(22cqw, 9px)' : 0,
+            fontSize: `${size}cqw`,
+            lineHeight: 0.85,
+            color: ink,
+          }}
+        >
+          {numbers.map((n) => (
+            <span key={n} style={{ position: 'relative' }}>
+              {n}
+              {struck && <Cut width="1.05em" height="clamp(1.5px, 4cqw, 3px)" color="var(--hint-cut)" />}
+            </span>
+          ))}
+        </span>
+        <span
+          style={{
+            display: 'flex',
+            gap: cancelled.length > 3 ? '6cqw' : '9cqw',
+            fontSize: 'clamp(9px, 26cqw, 16px)',
+            lineHeight: 0.85,
+            color: out,
+          }}
+        >
+          {cancelled.map(({ number, now }) => (
+            <span key={number} style={{ position: 'relative' }}>
+              {number}
+              <Cut
+                width="1.15em"
+                height="1px"
+                color={now && role === 'now' ? 'var(--hint-cut)' : out}
+              />
+            </span>
+          ))}
+        </span>
+      </span>
+      <Chips view={view} />
+    </>
+  );
+}
+
+function NumberMarks({ view }: { view: HintCellView }) {
   const { numbers, struck, chips, role } = view;
   const ring = outline(view);
   const one = numbers.length === 1;
@@ -136,24 +237,25 @@ export function HintMarks({ view }: { view: HintCellView }) {
           <span key={n} style={{ position: 'relative' }}>
             {n}
             {struck && (
-              <span
-                aria-hidden="true"
-                style={{
-                  position: 'absolute',
-                  left: '50%',
-                  top: '50%',
-                  width: one ? '72cqw' : '1.05em',
-                  height: one ? 'clamp(2px, 5.5cqw, 4px)' : 'clamp(1.5px, 3.5cqw, 3px)',
-                  borderRadius: 2,
-                  background: cut,
-                  transform: 'translate(-50%, -50%) rotate(-45deg)',
-                }}
+              <Cut
+                width={one ? '72cqw' : '1.05em'}
+                height={one ? 'clamp(2px, 5.5cqw, 4px)' : 'clamp(1.5px, 3.5cqw, 3px)'}
+                color={cut}
               />
             )}
           </span>
         ))}
       </span>
-      {chips.map(({ step, used }, i) => (
+      <Chips view={view} />
+    </>
+  );
+}
+
+/** The numbers of the steps a cell's marks came from. */
+function Chips({ view }: { view: HintCellView }) {
+  return (
+    <>
+      {view.chips.map(({ step, used }, i) => (
         <span
           key={step}
           aria-hidden="true"

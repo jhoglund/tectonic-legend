@@ -43,10 +43,21 @@ export interface HintChip {
   used: boolean;
 }
 
+/** A number that is out for a cell. */
+export interface HintCancelled {
+  number: number;
+  /** The step being read is the one that rules it out. */
+  now: boolean;
+}
+
 export interface HintCellView {
   role: HintCellRole;
   /** The numbers to draw, large. Empty draws none. */
   numbers: number[];
+  /** The numbers already out, drawn small and crossed under `numbers`.
+   *  Filled where the argument counts what is left: on the cell being
+   *  solved, and on a cell whose options the step names. */
+  cancelled: HintCancelled[];
   /** The numbers are crossed out. */
   struck: boolean;
   /** A `now` number that is only pretended, or a `pretend` cell. */
@@ -201,20 +212,65 @@ function longestRun(open: { row: number; col: number }[]): Omit<HintSpan, 'numbe
   return best;
 }
 
+/** Every number of a cage of `size` that is not one of `left`. */
+function without(left: number[], size: number, now: number[] = []): HintCancelled[] {
+  return Array.from({ length: size }, (_, i) => i + 1)
+    .filter((n) => !left.includes(n))
+    .map((n) => ({ number: n, now: now.includes(n) }));
+}
+
+/**
+ * The cell being solved, as step `index` leaves it: what it can still be
+ * and what is out. Null until a step has said something about it, and for
+ * hints that do not get there by counting what is left.
+ */
+function goalTally(
+  hint: Hint,
+  notes: HintNotes,
+  index: number,
+): { left: number[]; cancelled: HintCancelled[] } | null {
+  if (hint.type === 'why_not' || isTest(notes)) return null;
+  const all = Array.from({ length: notes.cageSize }, (_, i) => i + 1);
+  const out = new Set<number>();
+  let now: number[] = [];
+  for (const step of notes.steps.slice(0, index + 1)) {
+    // "Only place in the cage" settles it whatever else it could be.
+    if (step.settles !== undefined && step.homesOf === step.settles) return null;
+    now = [];
+    const fresh = all.filter(
+      (n) => !out.has(n) && (step.settles !== undefined ? n !== step.settles : step.crossed.includes(n)),
+    );
+    for (const n of fresh) out.add(n);
+    now.push(...fresh);
+  }
+  if (out.size === 0) return null;
+  const left = all.filter((n) => !out.has(n));
+  return { left, cancelled: without(left, notes.cageSize, now) };
+}
+
 /** What the cell of a step shows once the step is made. */
-function nowView(step: HintStep, index: number, many: boolean): HintCellView {
+function nowView(step: HintStep, index: number, many: boolean, size: number): HintCellView {
   const chips = many ? [{ step: index + 1, used: false }] : [];
-  const base = { role: 'now' as const, used: false, chips, pretend: false };
+  const base = { role: 'now' as const, used: false, chips, pretend: false, cancelled: [] };
   const dead = step.cells.find((c) => c.role === 'conflict');
   if (dead) {
-    return { ...base, numbers: dead.candidates ?? [], struck: true, label: 'no number left' };
+    const numbers = dead.candidates ?? [];
+    return {
+      ...base,
+      numbers,
+      struck: true,
+      cancelled: numbers.length > 0 ? without(numbers, size) : [],
+      label: 'no number left',
+    };
   }
   if (step.pretend !== undefined) {
+    const could = step.cells.find((c) => c.role === 'target')?.candidates;
     return {
       ...base,
       numbers: [step.pretend],
       struck: false,
       pretend: true,
+      cancelled: could ? without([step.pretend], size, could) : [],
       label: `pretend ${step.pretend}`,
     };
   }
@@ -258,6 +314,7 @@ export function hintBoardView(
         pretend: false,
         used: false,
         chips: [],
+        cancelled: [],
         label: value || numbers.length === 0 ? 'this hint' : `can be ${numbers.join(' or ')}`,
       }]]),
       span: null,
@@ -298,6 +355,13 @@ export function hintBoardView(
   const run = longestRun(cage.filter(({ row, col }) => grid[row][col] === 0));
   const span: HintSpan | null = run ? { ...run, numbers: cageNumbers } : null;
 
+  const tally = goalTally(hint, notes, i);
+  const tallyLabel = tally
+    ? `${tally.left.length > 1 ? 'can be' : 'is'} ${tally.left.join(' or ')}, not ${tally.cancelled.map((c) => c.number).join(' or ')}`
+    : '';
+  const sizeOf = (row: number, col: number): number =>
+    layout.groups[layout.cellGroup[row][col]].cells.length;
+
   const view = (row: number, col: number): HintCellView => {
     const key = posKey(row, col);
     const value = grid[row][col];
@@ -311,11 +375,24 @@ export function hintBoardView(
       pretend: false,
       used: false,
       chips: [],
+      cancelled: [],
       label: '',
     };
 
     if (cell?.role === 'conflict' || (cell?.role === 'target' && !hasDead)) {
-      return nowView(step, i, many);
+      const now = nowView(step, i, many, sizeOf(row, col));
+      // The card says which step this is, so the count gets the room.
+      if (key === goalKey && tally) {
+        return {
+          ...now,
+          numbers: tally.left,
+          struck: false,
+          cancelled: tally.cancelled,
+          chips: [],
+          label: tallyLabel,
+        };
+      }
+      return now.cancelled.length > 0 ? { ...now, chips: [] } : now;
     }
     if (cell?.crossedCandidates && cell.role === 'blocker') {
       const numbers = cell.crossedCandidates;
@@ -345,6 +422,11 @@ export function hintBoardView(
         ...plain,
         role: 'evidence',
         numbers,
+        // A group is a count of what each cell can be.
+        cancelled:
+          step.homesOf === undefined && !step.cageSet && numbers.length > 0
+            ? without(numbers, sizeOf(row, col))
+            : [],
         chips: used.slice(0, 2).map((m) => ({ step: m.step + 1, used: true })),
         label: step.cageSet
           ? `one of ${cageNumbers.join(', ')}`
@@ -382,7 +464,15 @@ export function hintBoardView(
       return { ...plain, role: 'rest', label: 'in this cage' };
     }
     if (key === goalKey && value === 0) {
-      return { ...plain, role: 'goal', label: 'the cell to solve' };
+      return tally
+        ? {
+            ...plain,
+            role: 'goal',
+            numbers: tally.left,
+            cancelled: tally.cancelled.map((c) => ({ ...c, now: false })),
+            label: `the cell to solve, ${tallyLabel}`,
+          }
+        : { ...plain, role: 'goal', label: 'the cell to solve' };
     }
     return plain;
   };
